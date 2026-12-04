@@ -13,15 +13,15 @@
 # the result is pushed to the tap repository. Do not hand-edit them; they will
 # be overwritten.
 cask "gitstudio" do
-  version "2.11.0"
+  version "2.12.0"
 
   on_arm do
-    sha256 "8a4fc1fca83e1ea9fa3b690a47fc9e2f1fdd98461be134e9a6e165255abdd501"
+    sha256 "a28a4a187b4e37117783d763dc811f007cee6975503272a7856af129c85e1285"
 
     url "https://github.com/GitStudioHQ/gitstudio/releases/download/app-v#{version}/GitStudio-#{version}-arm64.dmg"
   end
   on_intel do
-    sha256 "845d0e7de762c2e2e4213ecc20ec861bee9d8b30e3dec408e6072e42f05b85e5"
+    sha256 "8534a283aaa13edd0ffd119d64e9c0f9fcdbba16db09266a8e1a1bd79a237aa1"
 
     url "https://github.com/GitStudioHQ/gitstudio/releases/download/app-v#{version}/GitStudio-#{version}-x64.dmg"
   end
