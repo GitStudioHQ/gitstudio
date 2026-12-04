@@ -23,6 +23,7 @@ interface Bag {
   diffMode: string;
   showTree: boolean;
   filter: string;
+  commitFilter: string;
   saveViewState: () => void;
 }
 
@@ -34,7 +35,7 @@ function boot(state: unknown): { bag: Bag; written: unknown[] } {
   assert.ok(end > start, "and ends where it always has");
   const body =
     src.slice(start, end + endAnchor.length) +
-    "\nreturn { openPaths, diffMode, showTree, filter, saveViewState };";
+    "\nreturn { openPaths, diffMode, showTree, filter, commitFilter, saveViewState };";
   const written: unknown[] = [];
   const vscode = {
     getState: () => state,
@@ -48,11 +49,13 @@ test("a saved state is adopted wholesale on boot", () => {
   const { bag } = boot({
     open: ["src/a.ts", "src/b.ts"],
     filter: "render",
+    commitFilter: "ABC-123",
     diffMode: "split",
     showTree: false,
   });
   assert.deepEqual([...bag.openPaths], ["src/a.ts", "src/b.ts"], "the expanded diffs come back");
   assert.equal(bag.filter, "render", "the filter comes back");
+  assert.equal(bag.commitFilter, "ABC-123", "and so does the Commits filter (issue #166)");
   assert.equal(bag.diffMode, "split");
   assert.equal(bag.showTree, false);
 });
@@ -63,23 +66,26 @@ test("a first boot (no state) starts clean without throwing", () => {
   assert.equal(bag.diffMode, "unified", "unified is the default");
   assert.equal(bag.showTree, true, "the tree starts visible");
   assert.equal(bag.filter, "");
+  assert.equal(bag.commitFilter, "");
 });
 
 test("garbage state degrades to defaults rather than a broken panel", () => {
-  const { bag } = boot({ open: "not-an-array", diffMode: 7, showTree: "maybe", filter: null });
+  const { bag } = boot({ open: "not-an-array", diffMode: 7, showTree: "maybe", filter: null, commitFilter: 42 });
   assert.equal(bag.openPaths.size, 0);
   assert.equal(bag.diffMode, "unified");
   assert.equal(bag.filter, "");
+  assert.equal(bag.commitFilter, "");
 });
 
 test("saveViewState writes exactly the shape the next boot reads", () => {
-  const { bag, written } = boot({ open: ["x.ts"], filter: "q", diffMode: "split", showTree: true });
+  const { bag, written } = boot({ open: ["x.ts"], filter: "q", commitFilter: "Maya", diffMode: "split", showTree: true });
   bag.saveViewState();
   assert.equal(written.length, 1);
   // Round-trip: feed the written state to a fresh boot and get the same bag.
   const again = boot(written[0]).bag;
   assert.deepEqual([...again.openPaths], [...bag.openPaths]);
   assert.equal(again.filter, bag.filter);
+  assert.equal(again.commitFilter, "Maya");
   assert.equal(again.diffMode, bag.diffMode);
   assert.equal(again.showTree, bag.showTree);
 });

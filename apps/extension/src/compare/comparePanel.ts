@@ -8,14 +8,18 @@ import { relativeTime } from "../util/relativeTime";
 import tokensCss from "../../../../packages/webview-ui/src/styles/tokens.css";
 import { SOLID_ACCENT_JS } from "../../../../packages/webview-ui/src/styles/solidAccent";
 import {
+  COMPARE_COMMIT_LIMIT,
   compareRefLabel,
   compareRefsData,
   fileDiffPatch,
+  logCommits,
   openCompareFileDiff,
   pickCompareTarget,
   type CompareResult,
   type RefKind,
 } from "./refCompare";
+import { COMMIT_MATCHES_JS, matchCommits } from "./commitFilter";
+import type { CommitRecord } from "@gitstudio/host-bridge/git";
 import * as l10n from "@vscode/l10n";
 import { l10nWebviewScript } from "@gitstudio/l10n/index";
 
@@ -36,7 +40,34 @@ type CompareMessage =
   | { type: "openCommit"; sha: string }
   | { type: "openFile"; path: string; oldPath?: string }
   | { type: "loadFileDiff"; path: string; oldPath?: string }
+  /** The Commits filter, over the whole range: the list the page holds is
+   *  capped, and a commit past the cap must still be found. */
+  | { type: "searchCommits"; query: string; seq: number; token: string }
   | { type: "refresh" };
+
+/** One row of the Commits tab, as the page gets it. */
+interface CommitRow {
+  sha: string;
+  subject: string;
+  body: string;
+  author: string;
+  authorEmail: string;
+  rel: string;
+}
+
+/** A commit as the Commits tab shows and filters it. The page and the host's
+ *  search over the whole range build their rows here, so both match the same
+ *  text. */
+function commitRow(c: CommitRecord): CommitRow {
+  return {
+    sha: c.sha,
+    subject: c.subject || l10n.t("(no message)"),
+    body: (c.body ?? "").trimEnd(),
+    author: c.author,
+    authorEmail: c.authorEmail ?? "",
+    rel: relativeTime(c.authorDate),
+  };
+}
 
 /**
  * The branch/ref comparison panel (editor area) — a GitHub/GitLab-grade compare:
@@ -282,6 +313,31 @@ export class ComparePanel {
         });
         return;
       }
+      case "searchCommits": {
+        if (!active) {
+          return;
+        }
+        // Every commit in the range, listed once per render and kept: the
+        // reader types a character at a time, and git is asked only the first.
+        const rows = (this.commitIndex ??= logCommits(active, [`${this.base}..${this.head}`], [], Infinity)
+          .then((all) => all?.map(commitRow))
+          .catch(() => undefined));
+        const all = await rows;
+        if (this.disposed) {
+          return;
+        }
+        const found = all ? matchCommits(all, m.query, COMPARE_COMMIT_LIMIT) : undefined;
+        void this.panel.webview.postMessage({
+          type: "commitSearch",
+          seq: m.seq,
+          token: m.token,
+          query: m.query,
+          failed: !found,
+          commits: found?.commits ?? [],
+          total: found?.total ?? 0,
+        });
+        return;
+      }
       case "refresh": {
         void this.update();
         return;
@@ -289,11 +345,16 @@ export class ComparePanel {
     }
   }
 
+  /** Every commit of the comparison on screen, as rows, once a filter on a
+   *  capped list asked for them; dropped by each render. */
+  private commitIndex: Promise<CommitRow[] | undefined> | undefined;
+
   /** The files-left ref for the current render (set in render()). */
   private filesLeftRef = "";
 
   private render(result: CompareResult): string {
     this.filesLeftRef = result.filesLeftRef;
+    this.commitIndex = undefined;
     // What each side is CALLED; git is always handed this.base / this.head.
     const baseName = compareRefLabel(this.base);
     const headName = compareRefLabel(this.head);
@@ -311,6 +372,9 @@ export class ComparePanel {
     // Everything the client needs to render commits + files + inline diffs,
     // embedded as JSON (safe: `<` escaped so it can't break out of the script).
     const data = {
+      // Names this page: a search answer that left before the page was
+      // replaced is not an answer about the comparison now on screen.
+      token: nonce,
       base: this.base,
       head: this.head,
       threeDot: this.threeDot,
@@ -318,12 +382,7 @@ export class ComparePanel {
       behind: result.behind,
       additions: result.additions,
       deletions: result.deletions,
-      commits: result.commits.map((c) => ({
-        sha: c.sha,
-        subject: c.subject || l10n.t("(no message)"),
-        author: c.author,
-        rel: relativeTime(c.authorDate),
-      })),
+      commits: result.commits.map(commitRow),
       files: result.files.map((f) => ({
         path: f.path,
         status: (f.status || "M").charAt(0).toUpperCase(),
@@ -406,12 +465,23 @@ export class ComparePanel {
   </div>
 
   <div class="cmp-panel" id="panel-commits" hidden>
+    <div class="files-toolbar" id="commits-toolbar">
+      <div class="filter-wrap">
+        <i class="codicon codicon-search"></i>
+        <input id="commit-filter" type="text" placeholder="${l10n.t("Filter commits by message, SHA or author…")}" aria-label="${l10n.t("Filter commits by message, SHA or author")}" />
+      </div>
+      <span class="tb-spacer"></span>
+      <span class="filter-count" id="commit-count" aria-live="polite"></span>
+    </div>
     <div class="commits-list" id="commits-list"></div>
+    <div class="cmp-empty" id="commits-nomatch" hidden></div>
+    <div class="commits-note" id="commits-note" hidden></div>
     <div class="cmp-empty" id="commits-empty" hidden>${l10n.t("No commits —")} <b>${esc(headName)}</b> ${l10n.t("has nothing that")} <b>${esc(baseName)}</b> ${l10n.t("doesn't.")}</div>
   </div>
 
 ${l10nWebviewScript(nonce)}
 <script nonce="${nonce}">${SOLID_ACCENT_JS}</script>
+<script nonce="${nonce}">${COMMIT_MATCHES_JS}</script>
 <script nonce="${nonce}">
 const DATA = ${dataJson};
 ${COMPARE_JS}
@@ -643,6 +713,14 @@ const COMPARE_CSS = `
   .cmp-commit .subject { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .cmp-commit .csha { flex: 0 0 auto; font-family: var(--gs-font-mono); font-size: 11px; color: var(--gs-accent-text); }
   .cmp-commit .meta { flex: 0 0 auto; font-size: 11.5px; color: var(--gs-fg-muted); }
+  .cmp-commit .msg { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+  /* A commit found by its body: the line that matched, under the subject. */
+  .cmp-commit .hit { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11.5px; color: var(--gs-fg-muted); }
+  /* The text that matched the filter: a tint, never a line under it. */
+  .cmp-commit .hl { background: color-mix(in srgb, var(--gs-brand) 24%, transparent); color: var(--gs-fg); border-radius: 2px; }
+  .files-toolbar[hidden] { display: none; }
+  .filter-count { flex: 0 0 auto; font-size: 11.5px; color: var(--gs-fg-muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .commits-note { padding: 4px 16px 16px; text-align: center; font-size: 12px; color: var(--gs-fg-muted); }
 
   .cmp-empty { padding: 40px 16px; text-align: center; color: var(--gs-fg-muted); }
   .cmp-panel[hidden] { display: none; }
@@ -660,7 +738,7 @@ const vscode = acquireVsCodeApi();
 const SAVED = (function () { try { return vscode.getState() || {}; } catch (e) { return {}; } })();
 function saveViewState() {
   try {
-    vscode.setState({ open: Array.from(openPaths), filter: filter, diffMode: diffMode, showTree: showTree });
+    vscode.setState({ open: Array.from(openPaths), filter: filter, commitFilter: commitFilter, diffMode: diffMode, showTree: showTree });
   } catch (e) { /* state is a convenience, never a requirement */ }
 }
 const $ = (id) => document.getElementById(id);
@@ -669,6 +747,8 @@ const openPaths = new Set(Array.isArray(SAVED.open) ? SAVED.open : []); // expan
 const collapsedDirs = new Set();// tree-sidebar folder paths the user collapsed
 let diffMode = SAVED.diffMode === "split" ? "split" : "unified"; // "unified" | "split"
 let showTree = SAVED.showTree !== false; // the left file-tree sidebar (optional, toggleable)
+// The Commits filter, as typed (trimmed): the no-match line quotes it back.
+let commitFilter = typeof SAVED.commitFilter === "string" ? SAVED.commitFilter : "";
 let filter = typeof SAVED.filter === "string" ? SAVED.filter : "";
 
 function escText(s) { const d = document.createElement("span"); d.textContent = s; return d.innerHTML; }
@@ -693,7 +773,7 @@ function statusClass(st) { return "st-" + (/^[AMDRC]$/.test(st) ? st : "M"); }
 const segFiles = $("seg-files"), segCommits = $("seg-commits");
 const panelFiles = $("panel-files"), panelCommits = $("panel-commits");
 segFiles.onclick = () => { segFiles.classList.add("on"); segCommits.classList.remove("on"); panelFiles.hidden = false; panelCommits.hidden = true; };
-segCommits.onclick = () => { segCommits.classList.add("on"); segFiles.classList.remove("on"); panelCommits.hidden = false; panelFiles.hidden = true; renderCommits(); };
+segCommits.onclick = () => { segCommits.classList.add("on"); segFiles.classList.remove("on"); panelCommits.hidden = false; panelFiles.hidden = true; showCommits(); };
 
 // ---- Toolbar ----
 $("pick-base").onclick = () => vscode.postMessage({ type: "pickBase" });
@@ -707,6 +787,18 @@ const filterInput = $("file-filter");
 // text nobody can see.
 if (filter) filterInput.value = filter;
 filterInput.addEventListener("input", () => { filter = filterInput.value.trim().toLowerCase(); saveViewState(); renderFiles(); });
+// Escape empties a filter box, the way it does VS Code's own. An empty box lets
+// the key go on to the editor.
+function clearOnEscape(input) {
+  input.addEventListener("keydown", (e) => {
+    if (e.key !== "Escape" || !input.value) return;
+    e.preventDefault();
+    e.stopPropagation();
+    input.value = "";
+    input.dispatchEvent(new Event("input"));
+  });
+}
+clearOnEscape(filterInput);
 
 // ---- File-tree sidebar toggle (GitHub/GitLab-style) ----
 const layoutEl = $("files-layout");
@@ -976,17 +1068,110 @@ function observeFiles() {
 }
 
 // ---- Commits ----
-let commitsRendered = false;
+// The filter matches what commitFilter.ts says (the subject, the body, the
+// author's name and email anywhere; the sha from its start). Its own script
+// hands the page the very function the host's search runs, so the two ends
+// cannot disagree.
+const commitMatches = window.gsCommitMatches;
+// The page holds at most the newest few hundred commits. When the comparison
+// has more, the list filtered here is only part of the answer: the host
+// searches the whole range and its answer replaces this one.
+const commitsCapped = DATA.ahead > DATA.commits.length;
+const commitFilterInput = $("commit-filter");
+if (commitFilter) commitFilterInput.value = commitFilter;
+let commitsShown = false;
+let commitSeq = 0;
+let commitTimer = 0;
+let commitSearch = null; // the host's answer for the text in the box: { query, commits, total, failed }
+commitFilterInput.addEventListener("input", () => { commitFilter = commitFilterInput.value.trim(); saveViewState(); onCommitFilter(); });
+clearOnEscape(commitFilterInput);
+
+function showCommits() {
+  if (commitsShown) return;
+  commitsShown = true;
+  onCommitFilter();
+}
+
+function onCommitFilter() {
+  const seq = ++commitSeq;
+  commitSearch = null;
+  clearTimeout(commitTimer);
+  if (commitFilter && commitsCapped) {
+    const query = commitFilter;
+    commitTimer = setTimeout(() => vscode.postMessage({ type: "searchCommits", query: query, seq: seq, token: DATA.token }), 150);
+  }
+  if (commitsShown) renderCommits();
+}
+
+// The text with every case-insensitive occurrence of q lit.
+function markText(text, q) {
+  if (!q) return escText(text);
+  const lower = text.toLowerCase(), ql = q.toLowerCase();
+  // A letter whose lower case is longer ("İ") would shift every slice after it.
+  if (lower.length !== text.length) return escText(text);
+  let out = "", from = 0, at;
+  while ((at = lower.indexOf(ql, from)) !== -1) {
+    out += escText(text.slice(from, at)) + '<span class="hl">' + escText(text.slice(at, at + ql.length)) + "</span>";
+    from = at + ql.length;
+  }
+  return out + escText(text.slice(from));
+}
+
+// The first line of the body holding q, when the subject does not: why a row
+// is in the list at all.
+function bodyHit(c, q) {
+  if (!q || !c.body || c.subject.toLowerCase().indexOf(q.toLowerCase()) !== -1) return "";
+  const lines = c.body.split("\n");
+  for (let i = 0; i < lines.length; i++) {
+    if (lines[i].toLowerCase().indexOf(q.toLowerCase()) !== -1) return lines[i].trim();
+  }
+  return "";
+}
+
 function renderCommits() {
-  if (commitsRendered) return;
-  commitsRendered = true;
   const list = $("commits-list");
-  $("commits-empty").hidden = DATA.commits.length !== 0;
-  DATA.commits.forEach((c) => {
+  list.textContent = "";
+  const q = commitFilter;
+  const none = DATA.commits.length === 0;
+  // No commits at all says so in its own words; a filter over nothing is noise.
+  $("commits-toolbar").hidden = none;
+  $("commits-empty").hidden = !none;
+  let rows, total, pending = false, partial = false;
+  if (!q) {
+    rows = DATA.commits;
+    total = DATA.ahead;
+  } else if (commitSearch && commitSearch.query === q && !commitSearch.failed) {
+    rows = commitSearch.commits;
+    total = commitSearch.total;
+  } else {
+    rows = DATA.commits.filter((c) => commitMatches(c, q));
+    total = rows.length;
+    pending = commitsCapped && !commitSearch;
+    partial = commitsCapped && !!commitSearch;
+  }
+  const count = $("commit-count");
+  count.textContent = !q ? "" : pending ? l10nT("Searching all {0} commits…", DATA.ahead) : l10nT("{0} of {1} commits match", total, DATA.ahead);
+  const nomatch = $("commits-nomatch");
+  nomatch.hidden = !(q && !none && !pending && rows.length === 0);
+  // When the host could not search the whole range, say how far the search
+  // went: "no commit matches" would be a claim about commits nobody read.
+  nomatch.textContent = nomatch.hidden ? "" : partial
+    ? l10nT("None of the {0} most recent commits matches “{1}”.", DATA.commits.length, q)
+    : l10nT("No commit in this comparison matches “{0}”.", q);
+  let note = "";
+  if (partial && rows.length) note = l10nT("Only the {0} most recent commits could be searched.", DATA.commits.length);
+  else if (!pending && rows.length < total) note = q ? l10nT("Showing the {0} most recent of {1} matching commits.", rows.length, total) : l10nT("Showing the {0} most recent of {1} commits.", rows.length, total);
+  $("commits-note").hidden = !note;
+  $("commits-note").textContent = note;
+  rows.forEach((c) => {
+    const hit = bodyHit(c, q);
     const row = el("button", "cmp-commit");
-    row.appendChild(el("span", "csha", escText(c.sha.slice(0, 7))));
-    const subj = el("span", "subject", escText(c.subject)); subj.title = c.subject; row.appendChild(subj);
-    row.appendChild(el("span", "meta", escText(c.author + " · " + c.rel)));
+    row.appendChild(el("span", "csha", markText(c.sha.slice(0, 7), q && c.sha.toLowerCase().indexOf(q.toLowerCase()) === 0 ? q.slice(0, 7) : "")));
+    const msg = el("span", "msg");
+    const subj = el("span", "subject", markText(c.subject, q)); subj.title = c.subject; msg.appendChild(subj);
+    if (hit) { const h = el("span", "hit", markText(hit, q)); h.title = hit; msg.appendChild(h); }
+    row.appendChild(msg);
+    row.appendChild(el("span", "meta", markText(c.author, q) + escText(" · " + c.rel)));
     row.addEventListener("click", () => vscode.postMessage({ type: "openCommit", sha: c.sha }));
     list.appendChild(row);
   });
@@ -1122,6 +1307,13 @@ function renderSplit(hunks) {
 // ---- Host → webview ----
 window.addEventListener("message", (e) => {
   const msg = e.data;
+  if (msg.type === "commitSearch") {
+    // Only the answer to the text in the box now, about this page's comparison.
+    if (msg.token !== DATA.token || msg.seq !== commitSeq) return;
+    commitSearch = { query: msg.query, commits: msg.commits || [], total: msg.total || 0, failed: !!msg.failed };
+    if (commitsShown) renderCommits();
+    return;
+  }
   if (msg.type === "fileDiff") {
     patches.set(msg.path, msg.patch);
     const fileEl = document.querySelector('.file[data-path="' + (window.CSS && CSS.escape ? CSS.escape(msg.path) : msg.path) + '"]');
