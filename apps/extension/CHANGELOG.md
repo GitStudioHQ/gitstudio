@@ -4,15 +4,15 @@ All notable changes to **GitStudio** are documented here. This project adheres t
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [1.27.0] - 2026-12-04
 
 ### Added
 - **Filter the Compare view's commits.** The Commits tab has a filter box like
   the Files tab's: it matches a commit's whole message (so a ticket number in
   the body finds it), the start of its SHA, and its author's name or email,
-  and says how many match. When nothing matches it says so, and a comparison
-  of more than 400 commits is searched in full, not only the 400 shown. Escape
-  clears either box.
+  and says how many match. When nothing matches it says so. A comparison of
+  more than 400 commits is searched past the 400 shown, up to its newest
+  20,000, and says so when it stops there. Escape clears either box.
   ([#166](https://github.com/GitStudioHQ/gitstudio/issues/166))
 
 ### Changed

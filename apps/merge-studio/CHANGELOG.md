@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.4.3 — 2026-12-04
+
+### Security
+
+- **DOMPurify 3.5.1.** The library that cleans the HTML Merge Studio's views render is updated past the advisories published since 1.4.2. Merge Studio doesn't use the option most of them concern, but the fixed version is the one to ship.
+
 ## 1.4.2 — 2026-10-14
 
 ### Fixed
