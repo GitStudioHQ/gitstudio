@@ -4,6 +4,27 @@ All notable changes to **GitStudio** are documented here. This project adheres t
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+- **Filter the Compare view's commits.** The Commits tab has a filter box like
+  the Files tab's: it matches a commit's whole message (so a ticket number in
+  the body finds it), the start of its SHA, and its author's name or email,
+  and says how many match. When nothing matches it says so, and a comparison
+  of more than 400 commits is searched in full, not only the 400 shown. Escape
+  clears either box.
+  ([#166](https://github.com/GitStudioHQ/gitstudio/issues/166))
+
+### Changed
+- **The file whose diff is open stays highlighted in the Changes list,** as in
+  the Commit Graph's Files changed: switching between its diff tabs moves the
+  highlight, closing the diff clears it, and the keyboard follows it.
+  ([#165](https://github.com/GitStudioHQ/gitstudio/issues/165))
+
+### Fixed
+- Pull on a branch set to pull from several branches at once says so and where
+  to choose one, instead of git's "Cannot fast-forward to multiple branches".
+
 ## [1.26.0] - 2026-11-28
 
 ### Added

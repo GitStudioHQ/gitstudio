@@ -51,6 +51,7 @@
  "'{0}' is not in this repository any more — refresh and try again.": "'{0}' 已不在此仓库中 — 请刷新后重试。",
  "'{0}' is not in this repository any more, so there is nothing to switch back to.": "'{0}' 已不在此仓库中，因此没有可切回的内容。",
  "'{0}' is not in this repository any more. Nothing was reset.": "'{0}' 已不在此仓库中。未重置任何内容。",
+ "'{0}' is set to pull from several branches at once ({1}), and a pull can bring in only one. Choose one with Set upstream in the branch's menu, then pull again.": "“{0}”被设置为同时从多个分支拉取（{1}），但一次拉取只能合入一个。请在分支菜单中用“设置上游”选择一个，然后再拉取。",
  "'{0}' moved while you were being asked (it is at {1} now, not {2}). Nothing was reset — try again.": "'{0}' 在询问你期间发生了移动（现在位于 {1}，而不是 {2}）。未重置任何内容 — 请重试。",
  "'{0}' tracks '{1}', a branch in this repository, not on a remote — there is nothing to fetch and reset it to.": "'{0}' 跟踪的是 '{1}'，这是本仓库中的分支，不在远程上 — 没有可获取并重置到的目标。",
  "'{0}' was checked out here when \"{1}\" ran, and it isn't now. Check it out again, then undo.": "运行 \"{1}\" 时 '{0}' 在此处检出，现在已不是。请重新检出它，然后撤销。",

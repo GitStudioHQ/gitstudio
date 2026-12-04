@@ -9,6 +9,14 @@ The VS Code / Cursor extension has its own changelog at
 separately — desktop releases are tagged `app-v*`, extension releases `ext-v*` —
 but they share the same engine, so most Git behaviour lands in both at once.
 
+## [Unreleased]
+
+### Fixed
+- An email address link on a computer with no email app says so and offers to
+  copy the address; it used to do nothing (Windows).
+- Pull on a branch set to pull from several branches at once says so and where
+  to choose one, instead of git's "Cannot fast-forward to multiple branches".
+
 ## [2.11.0] - 2026-11-28
 
 ### Added

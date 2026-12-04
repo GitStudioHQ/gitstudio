@@ -51,6 +51,7 @@
  "'{0}' is not in this repository any more — refresh and try again.": "« {0} » n'est plus dans ce dépôt — actualisez et réessayez.",
  "'{0}' is not in this repository any more, so there is nothing to switch back to.": "« {0} » n'est plus dans ce dépôt, il n'y a donc rien vers quoi revenir.",
  "'{0}' is not in this repository any more. Nothing was reset.": "« {0} » n'est plus dans ce dépôt. Rien n'a été réinitialisé.",
+ "'{0}' is set to pull from several branches at once ({1}), and a pull can bring in only one. Choose one with Set upstream in the branch's menu, then pull again.": "'{0}' est configurée pour tirer depuis plusieurs branches à la fois ({1}), et un pull ne peut en intégrer qu'une. Choisissez-en une avec Définir l'amont dans le menu de la branche, puis tirez à nouveau.",
  "'{0}' moved while you were being asked (it is at {1} now, not {2}). Nothing was reset — try again.": "« {0} » a bougé pendant qu'on vous le demandait (elle est maintenant à {1}, pas {2}). Rien n'a été réinitialisé — réessayez.",
  "'{0}' tracks '{1}', a branch in this repository, not on a remote — there is nothing to fetch and reset it to.": "« {0} » suit « {1} », une branche de ce dépôt, pas sur un dépôt distant — il n'y a donc rien à récupérer ni vers quoi la réinitialiser.",
  "'{0}' was checked out here when \"{1}\" ran, and it isn't now. Check it out again, then undo.": "« {0} » était extraite ici quand « {1} » s'est exécuté, et ce n'est plus le cas. Extrayez-la à nouveau, puis annulez.",

@@ -51,6 +51,7 @@
  "'{0}' is not in this repository any more — refresh and try again.": "'{0}' non è più in questo repository — aggiorna e riprova.",
  "'{0}' is not in this repository any more, so there is nothing to switch back to.": "'{0}' non è più in questo repository, quindi non c'è nulla a cui tornare.",
  "'{0}' is not in this repository any more. Nothing was reset.": "'{0}' non è più in questo repository. Nulla è stato resettato.",
+ "'{0}' is set to pull from several branches at once ({1}), and a pull can bring in only one. Choose one with Set upstream in the branch's menu, then pull again.": "'{0}' è impostato per fare pull da più rami contemporaneamente ({1}), e un pull può integrarne solo uno. Scegline uno con Imposta upstream nel menu del ramo, poi esegui di nuovo il pull.",
  "'{0}' moved while you were being asked (it is at {1} now, not {2}). Nothing was reset — try again.": "'{0}' si è spostato mentre ti veniva chiesta conferma (ora è a {1}, non a {2}). Nulla è stato resettato — riprova.",
  "'{0}' tracks '{1}', a branch in this repository, not on a remote — there is nothing to fetch and reset it to.": "'{0}' traccia '{1}', un ramo in questo repository, non su un remoto — non c'è nulla da recuperare con il fetch a cui resettarlo.",
  "'{0}' was checked out here when \"{1}\" ran, and it isn't now. Check it out again, then undo.": "'{0}' era in checkout qui quando \"{1}\" è stato eseguito, e ora non lo è più. Rifai il checkout, poi annulla.",
