@@ -9,6 +9,7 @@ import tokensCss from "../../../../packages/webview-ui/src/styles/tokens.css";
 import { SOLID_ACCENT_JS } from "../../../../packages/webview-ui/src/styles/solidAccent";
 import {
   COMPARE_COMMIT_LIMIT,
+  COMPARE_SEARCH_LIMIT,
   compareRefLabel,
   compareRefsData,
   fileDiffPatch,
@@ -317,9 +318,10 @@ export class ComparePanel {
         if (!active) {
           return;
         }
-        // Every commit in the range, listed once per render and kept: the
-        // reader types a character at a time, and git is asked only the first.
-        const rows = (this.commitIndex ??= logCommits(active, [`${this.base}..${this.head}`], [], Infinity)
+        // The range's commits (up to COMPARE_SEARCH_LIMIT, newest first),
+        // listed once per render and kept: the reader types a character at a
+        // time, and git is asked only the first.
+        const rows = (this.commitIndex ??= logCommits(active, [`${this.base}..${this.head}`], [], COMPARE_SEARCH_LIMIT)
           .then((all) => all?.map(commitRow))
           .catch(() => undefined));
         const all = await rows;
@@ -335,6 +337,7 @@ export class ComparePanel {
           failed: !found,
           commits: found?.commits ?? [],
           total: found?.total ?? 0,
+          searched: all?.length ?? 0,
         });
         return;
       }
@@ -1136,13 +1139,17 @@ function renderCommits() {
   // No commits at all says so in its own words; a filter over nothing is noise.
   $("commits-toolbar").hidden = none;
   $("commits-empty").hidden = !none;
-  let rows, total, pending = false, partial = false;
+  let rows, total, pending = false, partial = false, searched = DATA.commits.length;
   if (!q) {
     rows = DATA.commits;
     total = DATA.ahead;
   } else if (commitSearch && commitSearch.query === q && !commitSearch.failed) {
     rows = commitSearch.commits;
     total = commitSearch.total;
+    // The host reads a bounded number of the newest commits; past that, the
+    // answer is about the ones it read.
+    searched = commitSearch.searched;
+    partial = searched < DATA.ahead;
   } else {
     rows = DATA.commits.filter((c) => commitMatches(c, q));
     total = rows.length;
@@ -1156,10 +1163,10 @@ function renderCommits() {
   // When the host could not search the whole range, say how far the search
   // went: "no commit matches" would be a claim about commits nobody read.
   nomatch.textContent = nomatch.hidden ? "" : partial
-    ? l10nT("None of the {0} most recent commits matches “{1}”.", DATA.commits.length, q)
+    ? l10nT("None of the {0} most recent commits matches “{1}”.", searched, q)
     : l10nT("No commit in this comparison matches “{0}”.", q);
   let note = "";
-  if (partial && rows.length) note = l10nT("Only the {0} most recent commits could be searched.", DATA.commits.length);
+  if (partial && rows.length) note = l10nT("Only the {0} most recent commits could be searched.", searched);
   else if (!pending && rows.length < total) note = q ? l10nT("Showing the {0} most recent of {1} matching commits.", rows.length, total) : l10nT("Showing the {0} most recent of {1} commits.", rows.length, total);
   $("commits-note").hidden = !note;
   $("commits-note").textContent = note;
@@ -1310,7 +1317,7 @@ window.addEventListener("message", (e) => {
   if (msg.type === "commitSearch") {
     // Only the answer to the text in the box now, about this page's comparison.
     if (msg.token !== DATA.token || msg.seq !== commitSeq) return;
-    commitSearch = { query: msg.query, commits: msg.commits || [], total: msg.total || 0, failed: !!msg.failed };
+    commitSearch = { query: msg.query, commits: msg.commits || [], total: msg.total || 0, searched: msg.searched || 0, failed: !!msg.failed };
     if (commitsShown) renderCommits();
     return;
   }

@@ -16,6 +16,13 @@ import { refLabel } from "@gitstudio/host-bridge/graphRefFilter";
 
 /** How many commits the panel lists (and a search over the whole range answers). */
 export const COMPARE_COMMIT_LIMIT = 400;
+/**
+ * How many of a comparison's commits the Commits filter reads, newest first.
+ * Bounded because the read is buffered whole: a range of a few hundred
+ * thousand commits (an old tag against main) would be hundreds of MB of text,
+ * past what one string can hold. The page says when the search stopped short.
+ */
+export const COMPARE_SEARCH_LIMIT = 20_000;
 
 /** A file changed between the two compared refs. */
 export interface CompareFile {

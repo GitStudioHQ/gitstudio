@@ -836,10 +836,15 @@ export class SyncOps {
       return failed;
     }
     // Several branches to pull (see `PullResult.severalUpstreams`) — only when
-    // the pull was left to the branch's config; a remote and branch passed in
-    // name exactly one. Before the divergence: counts against one upstream
-    // would ask "merge or rebase?" about a pull that refuses either way.
-    if (!opts?.branch) {
+    // the pull was left to the branch's config (a remote and branch passed in
+    // name exactly one), and only for a pull that refuses several: a
+    // fast-forward or a rebase. A merge takes them all (an octopus), so its
+    // failure is something else and keeps git's words. Before the divergence:
+    // counts against one upstream would ask "merge or rebase?" about a pull
+    // that refuses either way.
+    const refusesSeveral =
+      ffOnly || mode === "ff-only" || mode === "rebase" || (mode === undefined && (await this.rebasesByConfig(signal)));
+    if (!opts?.branch && refusesSeveral) {
       const several = await this.severalUpstreams(signal);
       if (several) {
         return { ...failed, stderr: pullSeveralUpstreamsMessage(several), expected: true, severalUpstreams: several };

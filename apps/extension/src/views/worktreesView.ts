@@ -1101,7 +1101,7 @@ export async function pullWorktree(
       return;
     }
     if (pulled.severalUpstreams) {
-      sayThere(l10n.t("Pull {0} didn't run: {1}", inIt, pullSeveralUpstreamsMessage(pulled.severalUpstreams)));
+      sayThere(l10n.t("Pull {0}: {1}", inIt, pullSeveralUpstreamsMessage(pulled.severalUpstreams)));
       return;
     }
     if (!pulled.ok) {

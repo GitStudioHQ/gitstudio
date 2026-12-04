@@ -527,3 +527,21 @@ test("one upstream is never called several, whatever else fails", async () => {
   assert.ok(r.diverged, "a diverged branch still asks");
   assert.equal(r.severalUpstreams, undefined);
 });
+
+test("a merge pull takes several branches (an octopus), so its failure keeps git's own words", async () => {
+  const { clone, bare, ctx } = collidingClone();
+  const seed = mkdtempSync(join(tmpdir(), "gitstudio-stop-seed3-"));
+  trash.push(seed);
+  execFileSync("git", ["clone", "-q", bare, seed]);
+  identify(seed);
+  gitIn(seed, ["checkout", "-q", "--orphan", "other"]);
+  gitIn(seed, ["rm", "-rfq", "."]);
+  commitIn(seed, "other.txt", "o\n", "another history");
+  gitIn(seed, ["push", "-q", "origin", "other"]);
+  gitIn(clone, ["fetch", "-q"]);
+  gitIn(clone, ["config", "--add", "branch.main.merge", "refs/heads/other"]);
+  const r = await ctx.sync.pull({ mode: "merge" });
+  assert.equal(r.ok, false);
+  assert.equal(r.severalUpstreams, undefined, "a merge does not refuse several branches");
+  assert.equal(r.expected, undefined);
+});

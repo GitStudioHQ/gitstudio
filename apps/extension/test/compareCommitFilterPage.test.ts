@@ -202,7 +202,7 @@ test("a capped list asks the host to search the whole range, and shows its answe
   await new Promise((r) => setTimeout(r, 100));
   assert.equal(await shown(page, "commit-count"), "Searching all 900 commits…", "a stale answer is ignored");
   await page.eval(
-    `window.postMessage(${JSON.stringify({ type: "commitSearch", seq: asked.seq, token: asked.token, query: asked.query, failed: false, commits: [row], total: 1 })}, "*")`,
+    `window.postMessage(${JSON.stringify({ type: "commitSearch", seq: asked.seq, token: asked.token, query: asked.query, failed: false, commits: [row], total: 1, searched: 900 })}, "*")`,
   );
   await page.waitFor(`document.querySelectorAll("#commits-list .cmp-commit").length === 1`, 3000);
   assert.deepEqual(await subjects(page), ["fix: the old one"]);
@@ -213,7 +213,7 @@ test("a capped list asks the host to search the whole range, and shows its answe
   await page.waitFor(`window.__posted.filter(function (m) { return m.type === "searchCommits"; }).length >= 2`, 3000);
   const again = await page.eval<{ seq: number; token: string }>(`window.__posted.filter(function (m) { return m.type === "searchCommits"; }).pop()`);
   await page.eval(
-    `window.postMessage(${JSON.stringify({ type: "commitSearch", seq: again.seq, token: again.token, query: "ZZZ-999", failed: false, commits: [], total: 0 })}, "*")`,
+    `window.postMessage(${JSON.stringify({ type: "commitSearch", seq: again.seq, token: again.token, query: "ZZZ-999", failed: false, commits: [], total: 0, searched: 900 })}, "*")`,
   );
   await page.waitFor(`!document.getElementById("commits-nomatch").hidden`, 3000);
   assert.equal(await shown(page, "commits-nomatch"), "No commit in this comparison matches “ZZZ-999”.");
@@ -227,5 +227,15 @@ test("a capped list asks the host to search the whole range, and shows its answe
   );
   await page.waitFor(`!document.getElementById("commits-nomatch").hidden`, 3000);
   assert.equal(await shown(page, "commits-nomatch"), "None of the 4 most recent commits matches “QQQ-1”.");
+  // A search the host bounded (the newest COMPARE_SEARCH_LIMIT commits): the
+  // verdict is about the commits it read, and says how many.
+  await typeFilter(page, "WWW-2");
+  await page.waitFor(`window.__posted.filter(function (m) { return m.type === "searchCommits"; }).length >= 4`, 3000);
+  const fourth = await page.eval<{ seq: number; token: string }>(`window.__posted.filter(function (m) { return m.type === "searchCommits"; }).pop()`);
+  await page.eval(
+    `window.postMessage(${JSON.stringify({ type: "commitSearch", seq: fourth.seq, token: fourth.token, query: "WWW-2", failed: false, commits: [], total: 0, searched: 300 })}, "*")`,
+  );
+  await page.waitFor(`document.getElementById("commits-nomatch").textContent.indexOf("300") >= 0`, 3000);
+  assert.equal(await shown(page, "commits-nomatch"), "None of the 300 most recent commits matches “WWW-2”.");
   assert.deepEqual(page.errors, []);
 });
