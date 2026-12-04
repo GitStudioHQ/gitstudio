@@ -102,6 +102,25 @@ test("setUpstream points a branch at a remote-tracking ref given by full name; a
   assert.deepEqual(await ops.upstreamOf("master"), { remote: "origin", branch: "elsewhere" }, "unchanged");
 });
 
+test("setUpstream on a branch that pulled from several branches leaves exactly the one chosen", async () => {
+  // git --set-upstream-to ADDS to a multi-valued branch.<name>.merge and says
+  // it worked; the pull then still fails "Cannot fast-forward to multiple
+  // branches" — the very thing the pull's message sends the user here to fix.
+  const { r, B } = scene("setupstream-several");
+  server(r, "setupstream-several");
+  r.git("push", "-q", "origin", `${B}:refs/heads/one`, `${B}:refs/heads/two`);
+  r.git("fetch", "-q", "origin");
+  r.git("config", "branch.master.remote", "origin");
+  r.git("config", "branch.master.merge", "refs/heads/one");
+  r.git("config", "--add", "branch.master.merge", "refs/heads/two");
+  const ops = r.ctx().branches;
+  for (const pick of ["two", "one"]) {
+    const ok = await ops.setUpstream("master", `refs/remotes/origin/${pick}`);
+    assert.equal(ok.ok, true, ok.stderr);
+    assert.equal(r.git("config", "--get-all", "branch.master.merge").trim(), `refs/heads/${pick}`, `picked ${pick}`);
+  }
+});
+
 test("mergeArgs names a remote-tracking branch the way git would, and adds no message for what it can't name", async () => {
   const { r, A } = scene("mergeargs");
   server(r, "mergeargs");

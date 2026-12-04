@@ -143,6 +143,12 @@ const OUTCOMES: ReadonlyArray<{ name: string; re: RegExp }> = [
     re: /There is no tracking information for the current branch|当前分支没有跟踪信息/,
   },
   {
+    // The branch's config names several branches to pull (branch.<name>.merge
+    // set more than once). The app's own pull names one or none.
+    name: "the branch pulls from several branches",
+    re: /\bCannot (?:fast-forward to|rebase onto) multiple branches\b/,
+  },
+  {
     name: "not on a branch",
     re: /You are not currently on a branch|您当前不在一个分支上/,
   },

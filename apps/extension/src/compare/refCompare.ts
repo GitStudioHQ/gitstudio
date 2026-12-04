@@ -14,7 +14,15 @@ import { refLabel } from "@gitstudio/host-bridge/graphRefFilter";
 // --name-status -M` (3-dot or 2-dot) for the files, `rev-list --count` for the
 // behind count, and native `vscode.diff` over `gitstudio-rev:` URIs per file.
 
-const COMPARE_COMMIT_LIMIT = 400;
+/** How many commits the panel lists (and a search over the whole range answers). */
+export const COMPARE_COMMIT_LIMIT = 400;
+/**
+ * How many of a comparison's commits the Commits filter reads, newest first.
+ * Bounded because the read is buffered whole: a range of a few hundred
+ * thousand commits (an old tag against main) would be hundreds of MB of text,
+ * past what one string can hold. The page says when the search stopped short.
+ */
+export const COMPARE_SEARCH_LIMIT = 20_000;
 
 /** A file changed between the two compared refs. */
 export interface CompareFile {
@@ -74,41 +82,42 @@ export async function refKind(repo: RepoEntry, ref: string): Promise<RefKind> {
   return "commit";
 }
 
-/** Collect up to `limit` commits from a `git log` invocation. */
-export async function collectCommits(
+/** The fields of one commit in `logCommits`' output, in order. */
+const LOG_FIELDS = ["%H", "%P", "%an", "%ae", "%at", "%cn", "%ce", "%ct", "%s", "%b"];
+
+/**
+ * Up to `limit` commits from a `git log` invocation (every one for
+ * `Infinity`), newest first; undefined when git could not list them.
+ *
+ * NUL between the fields and after each commit (`-z`): git refuses a NUL in a
+ * commit message or an ident, so nothing a commit says can split it. The
+ * \x1f/\x1e separators this used to rely on are legal in a message, and one
+ * in a body shifted every field after it.
+ */
+export async function logCommits(
   repo: RepoEntry,
   logArgs: string[],
   paths: string[] = [],
   limit = COMPARE_COMMIT_LIMIT,
-): Promise<CommitRecord[]> {
-  const FIELD = "\x1f";
-  const RECORD = "\x1e";
-  const format =
-    `--pretty=format:%H${FIELD}%P${FIELD}%an${FIELD}%ae${FIELD}%at` +
-    `${FIELD}%cn${FIELD}%ce${FIELD}%ct${FIELD}%s${FIELD}%b${RECORD}`;
-  const args = [
-    "log",
-    "--date-order",
-    format,
-    `--max-count=${limit}`,
-    ...logArgs,
-  ];
+): Promise<CommitRecord[] | undefined> {
+  const args = ["log", "-z", "--date-order", `--format=${LOG_FIELDS.join("%x00")}`];
+  if (Number.isFinite(limit)) {
+    args.push(`--max-count=${limit}`);
+  }
+  args.push(...logArgs);
   if (paths.length > 0) {
     args.push("--", ...paths);
   }
   const result = await repo.ctx.process.run(args);
   if (result.code !== 0) {
-    return [];
+    return undefined;
   }
+  const parts = result.stdout.split("\0");
   const commits: CommitRecord[] = [];
-  for (const raw of result.stdout.split(RECORD)) {
-    const trimmed = raw.startsWith("\n") ? raw.slice(1) : raw;
-    if (trimmed.length === 0) {
-      continue;
-    }
-    const f = trimmed.split(FIELD);
-    if (f.length < 10 || f[0] === "") {
-      continue;
+  for (let i = 0; i + LOG_FIELDS.length <= parts.length; i += LOG_FIELDS.length) {
+    const f = parts.slice(i, i + LOG_FIELDS.length);
+    if (!/^[0-9a-f]{40}([0-9a-f]{24})?$/.test(f[0])) {
+      break; // out of step: nothing after this can be trusted
     }
     commits.push({
       sha: f[0],
@@ -124,6 +133,16 @@ export async function collectCommits(
     });
   }
   return commits;
+}
+
+/** Collect up to `limit` commits from a `git log` invocation; none when git fails. */
+export async function collectCommits(
+  repo: RepoEntry,
+  logArgs: string[],
+  paths: string[] = [],
+  limit = COMPARE_COMMIT_LIMIT,
+): Promise<CommitRecord[]> {
+  return (await logCommits(repo, logArgs, paths, limit)) ?? [];
 }
 
 /** Files changed between two refs, with per-file line counts. `threeDot` uses

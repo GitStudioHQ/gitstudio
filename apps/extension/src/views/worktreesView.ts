@@ -11,7 +11,7 @@ import { homedir } from "node:os";
 import * as path from "node:path";
 import type { WorktreeEntry, GitRef } from "@gitstudio/git-service/index";
 import { optionLikeCheckout } from "@gitstudio/git-service/checkoutRef";
-import { pullDetachedMessage, pullPauseMessage } from "@gitstudio/git-service/SyncOps";
+import { pullDetachedMessage, pullPauseMessage, pullSeveralUpstreamsMessage } from "@gitstudio/git-service/SyncOps";
 import { tildify } from "./branchElsewhere";
 import type { WorktreeRemoval } from "@gitstudio/git-service/WorktreeProvider";
 import { folderKey, nativePath, sameFolder } from "@gitstudio/git-service/folderPath";
@@ -1098,6 +1098,10 @@ export async function pullWorktree(
     }
     if (pulled.detached) {
       sayThere(l10n.t("Pull {0} didn't run: {1}", inIt, pullDetachedMessage()));
+      return;
+    }
+    if (pulled.severalUpstreams) {
+      sayThere(l10n.t("Pull {0}: {1}", inIt, pullSeveralUpstreamsMessage(pulled.severalUpstreams)));
       return;
     }
     if (!pulled.ok) {

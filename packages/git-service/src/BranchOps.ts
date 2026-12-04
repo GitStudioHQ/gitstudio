@@ -301,6 +301,20 @@ export class BranchOps {
       ["branch", `--set-upstream-to=${upstream}`, "--", branch],
       { signal: opts?.signal },
     );
+    if (r.code === 0) {
+      // A branch whose config named several branches to pull (merge set more
+      // than once — what a pull refuses as "Cannot fast-forward to multiple
+      // branches") keeps them all: git ADDS the new one last, says "set up to
+      // track", and the next pull fails the same way. Setting an upstream
+      // means this one, so the others go.
+      const key = `branch.${branch}.merge`;
+      const merge = await this.proc.run(["config", "--get-all", key], { signal: opts?.signal });
+      const values = merge.code === 0 ? merge.stdout.split("\n").filter((l) => l.trim().length > 0) : [];
+      if (values.length > 1) {
+        const kept = await this.proc.run(["config", "--replace-all", key, values[values.length - 1].trim()], { signal: opts?.signal });
+        if (kept.code !== 0) return { ok: false, code: kept.code, stderr: kept.stderr, stdout: r.stdout };
+      }
+    }
     return { ok: r.code === 0, code: r.code, stderr: r.stderr, stdout: r.stdout };
   }
 

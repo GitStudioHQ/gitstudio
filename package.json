@@ -32,6 +32,8 @@
     "typescript": "^6.0.3"
   },
   "overrides": {
-    "dompurify": "3.4.17"
+    "cross-spawn": "7.1.2",
+    "dompurify": "3.5.1",
+    "tar": "8.1.2"
   }
 }

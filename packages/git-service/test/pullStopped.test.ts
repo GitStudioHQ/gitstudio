@@ -34,6 +34,7 @@ import {
   pullBlockedMessage,
   pullDetachedMessage,
   pullPauseMessage,
+  pullSeveralUpstreamsMessage,
   pullStoppedMessage,
   type PullBlock,
 } from "../src/SyncOps";
@@ -485,4 +486,71 @@ test("a pull on a branch that fails for another reason is not called detached", 
   const r = await ctx.sync.pull({ mode: "merge" });
   assert.equal(r.ok, false);
   assert.equal(r.detached, undefined);
+});
+
+// Report: Pull → "fatal: Cannot fast-forward to multiple branches." The
+// branch's config named two branches to pull (branch.<name>.merge set twice —
+// `git config --add`, or `--track=inherit` copying a branch that had two).
+test("a branch set to pull from several branches says so, in the app's words, and is not a fault", async () => {
+  const { clone, bare, ctx } = collidingClone();
+  const seed = mkdtempSync(join(tmpdir(), "gitstudio-stop-seed2-"));
+  trash.push(seed);
+  execFileSync("git", ["clone", "-q", bare, seed]);
+  identify(seed);
+  gitIn(seed, ["checkout", "-q", "-b", "release"]);
+  commitIn(seed, "release.txt", "r\n", "release");
+  gitIn(seed, ["push", "-q", "origin", "release"]);
+  gitIn(clone, ["fetch", "-q"]);
+  gitIn(clone, ["config", "--add", "branch.main.merge", "refs/heads/release"]);
+  for (const mode of [undefined, "rebase"] as const) {
+    const r = await ctx.sync.pull(mode ? { mode } : undefined);
+    assert.equal(r.ok, false, `mode ${mode}`);
+    assert.deepEqual(r.severalUpstreams, { branch: "main", upstreams: ["main", "release"] }, `mode ${mode}`);
+    assert.equal(r.expected, true, `mode ${mode}: the user's config, never a crash report`);
+    assert.equal(r.diverged, undefined, `mode ${mode}: no merge-or-rebase question about a pull that refuses either way`);
+    assert.equal(r.stderr, pullSeveralUpstreamsMessage(r.severalUpstreams!), `mode ${mode}: git's words replaced`);
+  }
+  const said = pullSeveralUpstreamsMessage({ branch: "main", upstreams: ["main", "release"] });
+  assert.match(said, /'main'.*several branches.*\(main, release\).*Set the branch it tracks/);
+  // Naming the branch to pull is one branch: the config is not consulted.
+  const named = await ctx.sync.pull({ remote: "origin", branch: "main", mode: "merge" });
+  assert.equal(named.severalUpstreams, undefined);
+});
+
+test("one upstream is never called several, whatever else fails", async () => {
+  const { clone, ctx } = collidingClone();
+  const gone = join(tmpdir(), `gitstudio-stop-gone-su-${process.pid}-${Date.now()}.git`);
+  gitIn(clone, ["remote", "set-url", "origin", gone]);
+  assert.equal((await ctx.sync.pull()).severalUpstreams, undefined);
+  const { ctx: diverged } = collidingClone();
+  const r = await diverged.sync.pull();
+  assert.ok(r.diverged, "a diverged branch still asks");
+  assert.equal(r.severalUpstreams, undefined);
+});
+
+test("a merge pull takes several branches (an octopus), so its failure keeps git's own words", async () => {
+  const { clone, bare, ctx } = collidingClone();
+  const seed = mkdtempSync(join(tmpdir(), "gitstudio-stop-seed3-"));
+  trash.push(seed);
+  execFileSync("git", ["clone", "-q", bare, seed]);
+  identify(seed);
+  gitIn(seed, ["checkout", "-q", "--orphan", "other"]);
+  gitIn(seed, ["rm", "-rfq", "."]);
+  commitIn(seed, "other.txt", "o\n", "another history");
+  gitIn(seed, ["push", "-q", "origin", "other"]);
+  gitIn(clone, ["fetch", "-q"]);
+  gitIn(clone, ["config", "--add", "branch.main.merge", "refs/heads/other"]);
+  const r = await ctx.sync.pull({ mode: "merge" });
+  assert.equal(r.ok, false);
+  assert.equal(r.severalUpstreams, undefined, "a merge does not refuse several branches");
+  assert.equal(r.expected, undefined);
+});
+
+test("the same branch named twice is one upstream: the pull asks as usual", async () => {
+  const { clone, ctx } = collidingClone();
+  gitIn(clone, ["config", "--add", "branch.main.merge", "refs/heads/main"]);
+  gitIn(clone, ["config", "--add", "branch.main.merge", "main"]);
+  const r = await ctx.sync.pull();
+  assert.equal(r.severalUpstreams, undefined);
+  assert.ok(r.diverged, "a diverged branch still asks merge or rebase");
 });

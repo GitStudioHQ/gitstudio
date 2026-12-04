@@ -1,6 +1,6 @@
 import * as vscode from "vscode";
 import type { Change } from "../git/git";
-import { EMPTY_TREE, openSidesDiff } from "../history/revisionContentProvider";
+import { EMPTY_TREE, revisionSideUri, type RevisionSide } from "../history/revisionContentProvider";
 import { nativeDiffSides, type NativeSide } from "./nativeDiffSides";
 import { openDiff } from "../merge/diffPlaces";
 import * as l10n from "@vscode/l10n";
@@ -74,10 +74,15 @@ export class ChangeFileNode {
  * With `gitUri` (vscode.git's URI maker) and a change vscode.git reported, a
  * plain modification opens on vscode.git's own URIs instead, so VS Code's own
  * selective staging works in the diff too — see nativeDiffSides.
+ *
+ * `opening` hears the diff just before it opens: its two sides exactly as
+ * vscode.diff is given them, and its title. That is how its tab is known
+ * again (the Changes list lights the row whose diff is open, #165).
  */
 export async function openChangeDiff(
   node: ChangeFileNode,
   gitUri?: (uri: vscode.Uri, ref: string) => vscode.Uri | undefined,
+  opening?: (diff: ChangeDiffOpened) => void,
 ): Promise<void> {
   const { root, change } = node;
   const rel = relativePath(root, change.uri.fsPath);
@@ -92,6 +97,7 @@ export async function openChangeDiff(
     const right = side(native.right);
     if (left && right && (await existsOnDisk(change.uri))) {
       const label = node.kind === "staged" ? l10n.t("{0} (Staged)", fileName) : `${fileName} (${l10n.t("Working Tree")})`;
+      opening?.({ original: left, modified: right, title: label });
       await openDiff(left, right, label, {
         preview: true,
       } satisfies vscode.TextDocumentShowOptions, "changes");
@@ -103,12 +109,12 @@ export async function openChangeDiff(
     // A staged rename is read from HEAD under its OLD name: HEAD has no file
     // at the new one, and reading it there showed the whole file as added.
     const original = change.originalUri ? relativePath(root, change.originalUri.fsPath) : rel;
-    await openSidesDiff(
+    await openRevisionSides(
       root,
       rel,
       { left: { rev: "HEAD", path: original }, right: { rev: "" } }, // "" = the index
       l10n.t("{0} (Staged)", fileName),
-      "changes",
+      opening,
     );
     return;
   }
@@ -119,13 +125,34 @@ export async function openChangeDiff(
   const baseRev = node.kind === "merge" ? "HEAD" : "";
   const gone = !(await existsOnDisk(change.uri));
   const label = node.kind === "merge" ? l10n.t("Working Tree vs HEAD") : l10n.t("Working Tree");
-  await openSidesDiff(
+  await openRevisionSides(
     root,
     rel,
     { left: { rev: baseRev }, right: gone ? { rev: EMPTY_TREE } : { rev: undefined } },
     `${fileName} (${gone ? l10n.t("Deleted") : label})`,
-    "changes",
+    opening,
   );
+}
+
+/** A Changes diff about to open: its sides as vscode.diff is given them, and its title. */
+export interface ChangeDiffOpened {
+  original: vscode.Uri;
+  modified: vscode.Uri;
+  title: string;
+}
+
+/** openSidesDiff's open, for the Changes place, telling `opening` what it opens first. */
+async function openRevisionSides(
+  root: string,
+  rel: string,
+  sides: { left: RevisionSide; right: RevisionSide },
+  title: string,
+  opening: ((diff: ChangeDiffOpened) => void) | undefined,
+): Promise<void> {
+  const original = revisionSideUri(root, rel, sides.left);
+  const modified = revisionSideUri(root, rel, sides.right);
+  opening?.({ original, modified, title });
+  await openDiff(original, modified, title, { preview: true } satisfies vscode.TextDocumentShowOptions, "changes");
 }
 
 async function existsOnDisk(uri: vscode.Uri): Promise<boolean> {

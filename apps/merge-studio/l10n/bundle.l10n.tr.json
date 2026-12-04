@@ -51,6 +51,7 @@
  "'{0}' is not in this repository any more — refresh and try again.": "'{0}' artık bu depoda değil — yenileyip yeniden deneyin.",
  "'{0}' is not in this repository any more, so there is nothing to switch back to.": "'{0}' artık bu depoda değil, bu nedenle geri geçilecek bir şey yok.",
  "'{0}' is not in this repository any more. Nothing was reset.": "'{0}' artık bu depoda değil. Hiçbir şey sıfırlanmadı.",
+ "'{0}' is set to pull from several branches at once ({1}), and a pull can bring in only one. Set the branch it tracks to one of them, then pull again.": "'{0}' aynı anda birkaç daldan çekecek şekilde ayarlı ({1}), ancak bir çekme yalnızca birini getirebilir. İzlediği dalı bunlardan biri yapın, sonra yeniden çekin.",
  "'{0}' moved while you were being asked (it is at {1} now, not {2}). Nothing was reset — try again.": "'{0}' size sorulurken taşındı (şu anda {2} değil, {1}'de). Hiçbir şey sıfırlanmadı — yeniden deneyin.",
  "'{0}' tracks '{1}', a branch in this repository, not on a remote — there is nothing to fetch and reset it to.": "'{0}', bir uzak konumda değil bu depodaki bir dal olan '{1}'i izliyor — getirilip sıfırlanacak bir şey yok.",
  "'{0}' was checked out here when \"{1}\" ran, and it isn't now. Check it out again, then undo.": "\"{1}\" çalıştığında burada '{0}' geçişli durumdaydı ve şu anda değil. Yeniden geçiş yapıp sonra geri alın.",

@@ -2,11 +2,13 @@ import * as vscode from "vscode";
 import {
   pullDetachedMessage,
   pullPauseMessage,
+  pullSeveralUpstreamsMessage,
   pushUnseenMessage,
   type PullBlock,
   type PullDirty,
   type PullDivergence,
   type PullMode,
+  type PullSeveralUpstreams,
   type PullStop,
 } from "@gitstudio/git-service/SyncOps";
 import { promptPick } from "../ui/dialogs";
@@ -105,14 +107,22 @@ const CHECK_OUT_BRANCH = l10n.t("Check Out a Branch…");
  * Sync and Pull used to show verbatim as an error. Nothing failed: say so
  * plainly, and offer the way on — the branch UI, where a branch is checked out.
  *
- * Returns true when the result WAS detached, and the caller must then not
+ * The same for a branch whose config names several branches to pull
+ * (`severalUpstreams`): git fetches, then refuses to bring in more than one —
+ * the user's config, said with where to choose one, not git's words in red.
+ *
+ * Returns true when the result WAS one of these, and the caller must then not
  * report it as a failure. Shared by every extension pull door, as
  * `settlePullStop` is.
  */
 export function settlePullDetached(
-  result: { detached?: boolean },
+  result: { detached?: boolean; severalUpstreams?: PullSeveralUpstreams },
   checkOut: () => unknown,
 ): boolean {
+  if (result.severalUpstreams) {
+    void vscode.window.showWarningMessage(l10n.t("GitStudio: {0}", pullSeveralUpstreamsMessage(result.severalUpstreams)));
+    return true;
+  }
   if (!result.detached) {
     return false;
   }

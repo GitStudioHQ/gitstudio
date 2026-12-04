@@ -23,6 +23,7 @@
 export interface ListDiff {
   /** The repository's root, as the host names it. */
   root: string;
+  /** The list it is in: a commit's sha in the graph; in the Changes view (#165), the row's group. */
   sha: string;
   path: string;
   /** Its two sides as vscode.diff was given them (Uri.toString()). */

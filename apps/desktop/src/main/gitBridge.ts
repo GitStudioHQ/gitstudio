@@ -45,6 +45,7 @@ import { selectedCommits } from "@gitstudio/host-bridge/graphSelection";
 import {
   pullBlockedMessage,
   pullDetachedMessage,
+  pullSeveralUpstreamsMessage,
   pullStoppedMessage,
   pushUnseenMessage,
 } from "@gitstudio/git-service/SyncOps";
@@ -2370,6 +2371,12 @@ export class GitBridge {
       // state, in the app's words rather than git's terminal advice.
       if (out.detached) {
         return { ok: false, changed: false, expected: true, message: pullDetachedMessage(), ...note };
+      }
+      // The branch's config names several branches to pull, and git refused
+      // to bring in more than one — the user's config, said with where to
+      // choose one (report: "Cannot fast-forward to multiple branches").
+      if (out.severalUpstreams) {
+        return { ok: false, changed: false, expected: true, message: pullSeveralUpstreamsMessage(out.severalUpstreams), ...note };
       }
       // The user's uncommitted work in the way (a rebase needs a clean tree, a
       // merge will not overwrite an edit it brings changes to) never gets

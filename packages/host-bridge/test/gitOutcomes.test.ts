@@ -32,6 +32,8 @@ const SKIPS: Array<[string, string]> = [
   ["fatal: tag 'v1.0.0' already exists", "that name is taken"],
   ["error: the branch 'feature/x' is not fully merged.\nIf you are sure you want to delete it, run 'git branch -D feature/x'.", "the branch is not merged"],
   ["There is no tracking information for the current branch.\nPlease specify which branch you want to merge with.", "the branch has no upstream to pull from"],
+  ["fatal: Cannot fast-forward to multiple branches.", "the branch pulls from several branches"],
+  ["fatal: Cannot rebase onto multiple branches.", "the branch pulls from several branches"],
   ["fatal: You are not currently on a branch.\nTo push the history leading to the current (detached HEAD)", "not on a branch"],
   ["'feature/x' tracks origin/feature/x, which no longer exists on the remote. Choose the branch it tracks now, then push.", "the branch it tracks is gone"],
   // Reports #86-#107 (Nov 2026), names invented.

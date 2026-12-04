@@ -57,8 +57,11 @@ import {
   relativePath,
   ChangeFileNode,
   statusLetter,
+  type ChangeDiffOpened,
   type GroupKind,
 } from "./changesView";
+import { ActiveFileTracker } from "../graph/activeFile";
+import { followTabs } from "../graph/activeFileTabs";
 import {
   collectCommits,
   collectCompareFiles,
@@ -194,6 +197,18 @@ interface StatePayload {
    * Discard All, and is staged only by hand.
    */
   parked: Record<string, string>;
+  /**
+   * The file whose diff, opened from this list, is open in the editor (#165):
+   * its row is lit. `kind` is the group it was opened from (a file both
+   * staged and unstaged has a row in each). Absent when none is.
+   */
+  activeFile?: ActiveFilePayload;
+}
+
+/** A row of the list by the group its diff was opened from, and its path. */
+interface ActiveFilePayload {
+  kind: GroupKind;
+  path: string;
 }
 
 interface FromWebview {
@@ -473,6 +488,13 @@ export class CommitViewProvider
   private refsCache: { root: string; at: number; refs: GitRef[]; remotes: string[] } | undefined;
   private static readonly REFS_TTL_MS = 1500;
 
+  /**
+   * The diffs this list opened, and which one is open now in each repository
+   * (#165) — the Commit Graph's details pane's tracker (#158), the same
+   * decision over the same tabs. Its `sha` is the row's group here.
+   */
+  private readonly openDiffs = new ActiveFileTracker();
+
   constructor(
     /** For opening the branded Monaco diff panel from the push modal. */
     private readonly context: vscode.ExtensionContext,
@@ -488,6 +510,8 @@ export class CommitViewProvider
     private readonly merge?: ChangesMergeHooks,
   ) {
     this.disposables.push(this.repos.onDidChange(() => void this.pushState()));
+    // A diff of the list's switched to, replaced or closed: its row's light follows (#165).
+    this.disposables.push(followTabs(this.openDiffs, () => this.postActiveFile()));
     // The staging model is a setting, and the toolbar toggle is a shortcut to
     // it. Without this, changing it in the Settings UI leaves the view showing
     // the other model until something unrelated happens to refresh it.
@@ -1636,6 +1660,7 @@ export class CommitViewProvider
           new ChangeFileNode(isMerge ? "merge" : kind, active.root, change),
           // vscode.git knows this change, so its own URIs can serve the diff.
           (uri, ref) => this.repos.gitUri(uri, ref),
+          (d) => this.diffOpening(active.root, isMerge ? "merge" : kind, path, d),
         );
         return;
       }
@@ -1653,7 +1678,38 @@ export class CommitViewProvider
         uri: at(path),
         ...(renamedFrom ? { originalUri: at(renamedFrom) } : {}),
       } as unknown as Change),
+      undefined,
+      (d) => this.diffOpening(active.root, kind, path, d),
     );
+  }
+
+  /**
+   * A row's diff is about to open: its row is the lit one from now (#165),
+   * and the tab that shows it keeps it so — known by the sides it is opened
+   * with, or by its title once routed to the comparison.
+   */
+  private diffOpening(root: string, kind: GroupKind, path: string, d: ChangeDiffOpened): void {
+    this.openDiffs.open({
+      root,
+      sha: kind,
+      path,
+      original: d.original.toString(),
+      modified: d.modified.toString(),
+      title: d.title,
+    });
+    this.postActiveFile();
+  }
+
+  /** The row whose diff is open, in the repository on screen. */
+  private activeFileNow(): ActiveFilePayload | undefined {
+    const a = this.openDiffs.active(this.repos.getActive()?.root);
+    return a && { kind: a.sha as GroupKind, path: a.path };
+  }
+
+  /** Tell the page which row's diff is open (#165), or that none is. */
+  private postActiveFile(): void {
+    const a = this.activeFileNow();
+    void this.view?.webview.postMessage(a ? { type: "activeFile", kind: a.kind, path: a.path } : { type: "activeFile" });
   }
 
   /** Is `path` one of the repository's unmerged files (vscode.git's merge group, or our last read)? */
@@ -3251,6 +3307,8 @@ export class CommitViewProvider
       stashes: firstStashes,
       changelists: lists.lists.map((l) => ({ id: l.id, name: l.name })),
       parked: parkedAmong(lists, [...staged, ...unstaged].map((e) => e.path)),
+      // The repository on screen's own: another's open diff lights nothing here.
+      activeFile: this.activeFileNow(),
     };
     void this.view.webview.postMessage(base);
     this.updateBadge(staged, unstaged, behind);
@@ -3302,6 +3360,8 @@ export class CommitViewProvider
       operation,
       detachedReason: base.detached ? detachedPushReason(operation) : undefined,
       stashes: stashRows,
+      // As it is now: a tab may have moved while the rest was read.
+      activeFile: this.activeFileNow(),
     });
   }
 
@@ -4538,21 +4598,31 @@ export class CommitViewProvider
       --sel-fill: color-mix(in srgb, var(--gs-accent) 15%, transparent);
       --sel-fill-hover: color-mix(in srgb, var(--gs-accent) 18%, transparent);
     }
-    .row.is-file.is-selected { background: var(--sel-fill); }
-    .row.is-file.is-selected:hover { background: var(--sel-fill-hover); }
+    /* The file whose diff is open in the editor (#165) is lit the same way
+       (.is-open-diff): the list's one selected look, never a bar. */
+    .row.is-file.is-selected,
+    .row.is-file.is-open-diff { background: var(--sel-fill); }
+    .row.is-file.is-selected:hover,
+    .row.is-file.is-open-diff:hover { background: var(--sel-fill-hover); }
     /* Its words read on the tint (AA), at rest and under the pointer: the
        name and the folder lean a little further from the ground (Light+'s
        folder read 3.7:1), and the status letter keeps its hue, lifted toward
        white in dark and black in light (Light+'s blue M read 2.75:1). */
     .row.is-file.is-selected .name,
-    .row.is-file.is-selected .dir { color: color-mix(in srgb, var(--gs-fg) 72%, var(--gs-sel-lift)); }
-    .row.is-file.is-selected.is-deleted .name { opacity: 1; }
-    .row.is-file.is-selected .status { color: color-mix(in srgb, var(--gs-row-accent, var(--gs-fg-muted)) 62%, var(--gs-sel-lift)); }
-    body.vscode-high-contrast .row.is-file.is-selected {
+    .row.is-file.is-selected .dir,
+    .row.is-file.is-open-diff .name,
+    .row.is-file.is-open-diff .dir { color: color-mix(in srgb, var(--gs-fg) 72%, var(--gs-sel-lift)); }
+    .row.is-file.is-selected.is-deleted .name,
+    .row.is-file.is-open-diff.is-deleted .name { opacity: 1; }
+    .row.is-file.is-selected .status,
+    .row.is-file.is-open-diff .status { color: color-mix(in srgb, var(--gs-row-accent, var(--gs-fg-muted)) 62%, var(--gs-sel-lift)); }
+    body.vscode-high-contrast .row.is-file.is-selected,
+    body.vscode-high-contrast .row.is-file.is-open-diff {
       outline: 1px dashed var(--vscode-contrastActiveBorder, var(--gs-accent));
       outline-offset: -1px;
     }
-    body.vscode-high-contrast .row.is-file.is-selected:focus-visible { outline-style: solid; }
+    body.vscode-high-contrast .row.is-file.is-selected:focus-visible,
+    body.vscode-high-contrast .row.is-file.is-open-diff:focus-visible { outline-style: solid; }
 
     .selbar {
       display: flex; align-items: center; gap: 8px;
@@ -5996,6 +6066,63 @@ export class CommitViewProvider
       selectedRows.clear();
       selectionAnchor = null;
       paintSelection();
+    }
+
+    // ---- The file whose diff is open (#165) --------------------------------
+    // Its row is lit (.is-open-diff, the selection's own fill) while that
+    // diff is open in the editor. A click lights it at once; the host, which
+    // alone sees the editor's tabs, says from then on which row's diff is
+    // open (activeFile): switched to, it moves; closed, it goes out. In the
+    // split model a file both staged and unstaged has a row in each, and the
+    // one whose diff is open is lit; in the checkbox model a file has one
+    // row, lit whichever of its diffs is open.
+    let openDiffFile = null;
+    /** Take the host's word (or a click's) on the open file; says whether it moved. */
+    function takeOpenDiff(o) {
+      const next = o && typeof o.path === "string" && o.path
+        ? { kind: String(o.kind || ""), path: o.path }
+        : null;
+      const was = openDiffFile;
+      openDiffFile = next;
+      if (!was || !next) return was !== next;
+      return was.kind !== next.kind || was.path !== next.path;
+    }
+    function isOpenDiffRow(r) {
+      const o = openDiffFile;
+      if (!o || r.dataset.path !== o.path) return false;
+      return stagingModel === "checkboxes" || r.dataset.kind === o.kind;
+    }
+    /** One file row's open-diff light, and what a screen reader hears of it. */
+    function paintRowOpen(r) {
+      const on = isOpenDiffRow(r);
+      if (r.classList.contains("is-open-diff") !== on) r.classList.toggle("is-open-diff", on);
+      if (on && r.getAttribute("aria-current") !== "true") r.setAttribute("aria-current", "true");
+      else if (!on && r.hasAttribute("aria-current")) r.removeAttribute("aria-current");
+    }
+    /**
+     * Light the open file's row, and put it out on every other. When it
+     * moved, the keyboard's one tab stop goes with it, unless the keyboard
+     * is in the list already: Tab comes back to the file on screen.
+     */
+    function paintOpenDiff(moved) {
+      const rows = groupsEl.querySelectorAll(".row.is-file");
+      let lit = null;
+      for (let i = 0; i < rows.length; i++) {
+        paintRowOpen(rows[i]);
+        if (!lit && rows[i].classList.contains("is-open-diff")) lit = rows[i];
+      }
+      if (!moved || !lit || !lit.dataset.tkey) return;
+      const focused = document.activeElement;
+      if (focused && (groupsEl.contains(focused) || stashesEl.contains(focused))) return;
+      activeTKey = lit.dataset.tkey;
+      applyRoving();
+      // Brought to the row when the light moved from the editor (another diff
+      // tab came to the front): in a long list it can be far off-screen, and
+      // finding it again is what the light is for (#165).
+      // Not while the user is typing (the commit message): scrolling the
+      // composer away under the caret is worse than a light off-screen.
+      const typing = focused && (focused.tagName === "TEXTAREA" || focused.tagName === "INPUT" || focused.isContentEditable);
+      if (!typing && typeof lit.scrollIntoView === "function") lit.scrollIntoView({ block: "nearest" });
     }
 
     /** The selected rows as {path, kind}, in the order they appear on screen. */
@@ -10838,6 +10965,7 @@ export class CommitViewProvider
         return r;
       });
       paintRowSelected(row);
+      paintRowOpen(row);
       nodes.push(row);
       if (tick && tick.expandable) {
         const open = expandedHunks.has(e.path);
@@ -10914,9 +11042,14 @@ export class CommitViewProvider
       status.setAttribute("aria-hidden", "true");
       row.appendChild(status);
 
-      const open = () => vscode.postMessage({
-        type: "openDiff", path: e.path, staged: !!def.staged,
-      });
+      const open = () => {
+        // Its diff opens: its row is the lit one now (#165). Not a conflicted
+        // file's, which opens in the merge editor, not a diff.
+        if (!conflict && def.kind !== "merge") {
+          paintOpenDiff(takeOpenDiff({ kind: def.kind, path: e.path }));
+        }
+        vscode.postMessage({ type: "openDiff", path: e.path, staged: !!def.staged });
+      };
       const menu = (ev) => {
         ev.preventDefault();
         // Right-clicking a row OUTSIDE the selection acts on that row, and
@@ -11984,13 +12117,21 @@ export class CommitViewProvider
           signoff.checked = true;
         }
         renderCount();
+        // The open file's row (#165): the state says which, for this
+        // repository; absent, none is. Painted after the render, which may
+        // have made its row.
+        const openMoved = takeOpenDiff(msg.activeFile);
         renderIfChanged();
+        paintOpenDiff(openMoved);
         // The stash list: absent means "not read yet, keep what is shown".
         if (Array.isArray(msg.stashes)) {
           takeStashList(msg.stashes);
           reconcileStashPending();
         }
         renderStashesIfChanged();
+      } else if (msg.type === "activeFile") {
+        // The open diff's tab was switched to, replaced or closed (#165).
+        paintOpenDiff(takeOpenDiff(msg));
       } else if (msg.type === "stashFilesRead") {
         // The files of a stash the list carried as a count, read when it opened.
         stashReading.delete(msg.sha);
