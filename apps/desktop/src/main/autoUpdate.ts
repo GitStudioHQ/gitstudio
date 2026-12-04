@@ -308,8 +308,13 @@ export function initAutoUpdate(opts: AutoUpdateOptions): UpdateManager {
     if (!macAsset) {
       // The release exists but has no matching mac asset (e.g. a partial
       // upload) — send the user to the release page rather than dead-ending.
-      shell.openExternal(RELEASES_PAGE).catch(() => undefined);
-      return { ok: false, message: l10n.t("Couldn't find a macOS download — opened the releases page.") };
+      const opened = await shell.openExternal(RELEASES_PAGE).then(() => true, () => false);
+      return {
+        ok: false,
+        message: opened
+          ? l10n.t("Couldn't find a macOS download — opened the releases page.")
+          : l10n.t("Couldn't find a macOS download. It's on the releases page: {0}", RELEASES_PAGE),
+      };
     }
     state = "downloading";
     const dest = join(app.getPath("downloads"), macAsset.name);

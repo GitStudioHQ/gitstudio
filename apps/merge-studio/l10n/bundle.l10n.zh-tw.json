@@ -51,7 +51,7 @@
  "'{0}' is not in this repository any more — refresh and try again.": "'{0}' 已不在此儲存庫中 — 請重新整理後重試。",
  "'{0}' is not in this repository any more, so there is nothing to switch back to.": "'{0}' 已不在此儲存庫中，因此沒有可切回的內容。",
  "'{0}' is not in this repository any more. Nothing was reset.": "'{0}' 已不在此儲存庫中。未重置任何內容。",
- "'{0}' is set to pull from several branches at once ({1}), and a pull can bring in only one. Choose one with Set upstream in the branch's menu, then pull again.": "「{0}」被設定為同時從多個分支拉取（{1}），但一次拉取只能併入一個。請在分支選單中用「設定上游」選擇一個，然後再拉取。",
+ "'{0}' is set to pull from several branches at once ({1}), and a pull can bring in only one. Set the branch it tracks to one of them, then pull again.": "「{0}」被設定為同時從多個分支拉取（{1}），但一次拉取只能併入一個。請把它追蹤的分支設為其中一個，然後再拉取。",
  "'{0}' moved while you were being asked (it is at {1} now, not {2}). Nothing was reset — try again.": "'{0}' 在詢問你期間發生了移動（現在位於 {1}，而不是 {2}）。未重置任何內容 — 請重試。",
  "'{0}' tracks '{1}', a branch in this repository, not on a remote — there is nothing to fetch and reset it to.": "'{0}' 追蹤的是 '{1}'，這是本儲存庫中的分支，不在遠端上 — 沒有可獲取並重置到的目標。",
  "'{0}' was checked out here when \"{1}\" ran, and it isn't now. Check it out again, then undo.": "執行 \"{1}\" 時 '{0}' 在此處簽出，現在已不是。請重新簽出它，然後撤銷。",

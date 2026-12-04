@@ -191,3 +191,17 @@ test("the keyboard's one tab stop follows the open file, unless the keyboard is 
     { type: "openDiff", path: focused.slice(focused.indexOf(":") + 1), staged: focused.startsWith("staged:") },
   );
 });
+
+test("in a long list the light moved from the editor is brought into view", { skip }, async () => {
+  const page = await ChangesPage.open("dark", { width: 520, height: 640 });
+  opened.push(page);
+  const many = Array.from({ length: 80 }, (_, i) => ({ path: `src/file${String(i).padStart(2, "0")}.ts`, status: "M" }));
+  await page.send({ ...STATE, staged: [], stagedCount: 0, merge: [], unstaged: many, stagingModel: "split" });
+  await page.send({ type: "activeFile", kind: "unstaged", path: "src/file78.ts" });
+  assert.deepEqual(await lit(page), ["unstaged:src/file78.ts"]);
+  const inView = await page.eval<boolean>(`(function () {
+    var r = document.querySelector('#groups .row.is-file.is-open-diff').getBoundingClientRect();
+    return r.top >= 0 && r.bottom <= window.innerHeight;
+  })()`);
+  assert.equal(inView, true, "the lit row is on screen, not 2000px below the fold");
+});

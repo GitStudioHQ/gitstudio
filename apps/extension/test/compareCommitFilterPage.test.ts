@@ -147,6 +147,17 @@ test("typing a ticket id narrows the commits to those whose message holds it; Es
 
   await typeFilter(page, "c0ffee");
   assert.deepEqual(await subjects(page), [COMMITS[2].subject], "an abbreviated sha");
+  assert.deepEqual(
+    await page.eval<string[]>(`Array.from(document.querySelectorAll("#commits-list .csha .hl")).map(function (n) { return n.textContent; })`),
+    ["c0ffee"],
+    "only the sha's matching start is lit",
+  );
+  await typeFilter(page, "1");
+  assert.deepEqual(
+    await page.eval<string[]>(`Array.from(document.querySelectorAll("#commits-list .csha")).filter(function (n) { return n.querySelector(".hl"); }).map(function (n) { return n.innerHTML; })`),
+    ['<span class="hl">1</span>d2e3f4'],
+    "a sha that merely holds the text elsewhere is not lit (9e1f0c2, c0ffee1)",
+  );
   await typeFilter(page, "sam@example");
   assert.deepEqual(await subjects(page), [COMMITS[1].subject], "an author's email");
 
@@ -237,5 +248,22 @@ test("a capped list asks the host to search the whole range, and shows its answe
   );
   await page.waitFor(`document.getElementById("commits-nomatch").textContent.indexOf("300") >= 0`, 3000);
   assert.equal(await shown(page, "commits-nomatch"), "None of the 300 most recent commits matches “WWW-2”.");
+  assert.deepEqual(page.errors, []);
+});
+
+test("past the host's bound the count is about what it reads, and Escape mid-composition keeps the text", { skip }, async () => {
+  const page = await open(result(COMMITS, 30000));
+  await typeFilter(page, "ABC-123");
+  assert.equal(await shown(page, "commit-count"), "Searching the 20000 most recent commits…");
+  await page.waitFor(`window.__posted.some(function (m) { return m.type === "searchCommits"; })`, 3000);
+  const row = { sha: COMMITS[0].sha, subject: COMMITS[0].subject, body: "Refs: ABC-123", author: "Maya Chen", authorEmail: "maya@example.com", rel: "1 hour ago" };
+  await page.eval(
+    `(function (a) { var m = ${JSON.stringify({ type: "commitSearch", query: "ABC-123", failed: false, commits: [row], total: 1, searched: 20000 })}; m.seq = a.seq; m.token = a.token; window.postMessage(m, "*"); })(window.__posted.filter(function (m) { return m.type === "searchCommits"; }).pop())`,
+  );
+  await page.waitFor(`document.getElementById("commit-count").textContent.indexOf("1 of") === 0`, 3000);
+  assert.equal(await shown(page, "commit-count"), "1 of 20000 commits match");
+  // An IME composition: Escape cancels the composition, not the filter.
+  await page.eval(`(function () { var i = document.getElementById("commit-filter"); i.focus(); i.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", isComposing: true, bubbles: true, cancelable: true })); })()`);
+  assert.equal(await page.eval<string>(`document.getElementById("commit-filter").value`), "ABC-123");
   assert.deepEqual(page.errors, []);
 });

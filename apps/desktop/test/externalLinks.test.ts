@@ -19,8 +19,10 @@ test("a mailto: the OS can't open (no mail app) is said with the address, never 
   };
   await openExternalSafely("mailto:j%C3%BCrgen@example.com", refuse, (w) => said.push(w));
   await openExternalSafely("https://example.com/a?b=1", refuse, (w) => said.push(w));
+  await openExternalSafely("mailto:?to=x@example.com", refuse, (w) => said.push(w));
   assert.deepEqual(said, [
     { url: "mailto:j%C3%BCrgen@example.com", kind: "mail", target: "jürgen@example.com" },
     { url: "https://example.com/a?b=1", kind: "web", target: "https://example.com/a?b=1" },
+    { url: "mailto:?to=x@example.com", kind: "mail", target: "mailto:?to=x@example.com" },
   ]);
 });

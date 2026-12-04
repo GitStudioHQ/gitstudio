@@ -22,8 +22,11 @@ All notable changes to **GitStudio** are documented here. This project adheres t
   ([#165](https://github.com/GitStudioHQ/gitstudio/issues/165))
 
 ### Fixed
-- Pull on a branch set to pull from several branches at once says so and where
-  to choose one, instead of git's "Cannot fast-forward to multiple branches".
+- Pull on a branch set to pull from several branches at once says so, instead
+  of git's "Cannot fast-forward to multiple branches", and setting the branch
+  it tracks now leaves only the one chosen (git added it to the list).
+- DOMPurify, which cleans the HTML the editor views render, is updated to
+  3.5.1 for its security fixes.
 
 ## [1.26.0] - 2026-11-28
 

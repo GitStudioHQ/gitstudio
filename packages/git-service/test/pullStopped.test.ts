@@ -511,7 +511,7 @@ test("a branch set to pull from several branches says so, in the app's words, an
     assert.equal(r.stderr, pullSeveralUpstreamsMessage(r.severalUpstreams!), `mode ${mode}: git's words replaced`);
   }
   const said = pullSeveralUpstreamsMessage({ branch: "main", upstreams: ["main", "release"] });
-  assert.match(said, /'main'.*several branches.*\(main, release\).*Set upstream/);
+  assert.match(said, /'main'.*several branches.*\(main, release\).*Set the branch it tracks/);
   // Naming the branch to pull is one branch: the config is not consulted.
   const named = await ctx.sync.pull({ remote: "origin", branch: "main", mode: "merge" });
   assert.equal(named.severalUpstreams, undefined);
@@ -544,4 +544,12 @@ test("a merge pull takes several branches (an octopus), so its failure keeps git
   assert.equal(r.ok, false);
   assert.equal(r.severalUpstreams, undefined, "a merge does not refuse several branches");
   assert.equal(r.expected, undefined);
+});
+
+test("the same branch named twice is one upstream: the pull asks as usual", async () => {
+  const { clone, ctx } = collidingClone();
+  gitIn(clone, ["config", "--add", "branch.main.merge", "refs/heads/main"]);
+  const r = await ctx.sync.pull();
+  assert.equal(r.severalUpstreams, undefined);
+  assert.ok(r.diverged, "a diverged branch still asks merge or rebase");
 });

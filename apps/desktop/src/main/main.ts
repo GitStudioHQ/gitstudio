@@ -1208,8 +1208,13 @@ function registerIpc(): void {
     const view = editorsView(prefs);
     const editor = view.editors.find((e) => e.id === view.defaultId);
     if (!editor) {
+      // No editor found: the system's own app for the file. A file type no
+      // app is registered for is the machine's setup, not a failure of ours
+      // (the same family as report #108's "Application not found").
       const failed = await shell.openPath(file);
-      return failed ? { ok: false, message: failed } : { ok: true };
+      return failed
+        ? { ok: false, expected: true, message: l10n.t("No app on this computer opens {0}. Choose an editor in Settings ▸ Editors.", basename(file)) }
+        : { ok: true };
     }
     const r = await openEditor(editor.id, file, prefs);
     return r.ok ? { ok: true, editor: editor.name } : r;

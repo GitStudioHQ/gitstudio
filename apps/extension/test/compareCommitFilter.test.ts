@@ -148,16 +148,23 @@ test("logCommits lists the whole range uncapped, and says when git could not", a
 });
 
 /** The panel's real message handler, answering a search the page posted. */
-async function search(query: string, base = "refs/heads/main"): Promise<Record<string, unknown>> {
+async function search(
+  query: string,
+  base = "refs/heads/main",
+  self: Record<string, unknown> = {},
+): Promise<Record<string, unknown>> {
   const posted: Record<string, unknown>[] = [];
-  const self = {
-    base,
-    head: "refs/heads/feature",
+  Object.assign(self, {
+    // A swap or a pick sets base/head at once; the page on screen still shows
+    // what was last rendered — `shown` — and the search must be about that.
+    base: "refs/heads/feature",
+    head: "refs/heads/main",
+    shown: { repo: entry, range: `${base}..refs/heads/feature` },
     disposed: false,
     commitIndex: undefined,
     repos: { getActive: () => entry },
     panel: { webview: { postMessage: (m: Record<string, unknown>) => posted.push(m) } },
-  };
+  });
   const onMessage = (ComparePanel.prototype as unknown as { onMessage: (m: unknown) => Promise<void> }).onMessage;
   await onMessage.call(self, { type: "searchCommits", query, seq: 7, token: "tok" });
   assert.equal(posted.length, 1, "the page gets one answer");
@@ -192,6 +199,8 @@ test("no match is an answer; a range git cannot read is a failure, not 'no match
   const none = await search("ZZZ-999");
   assert.equal(none.failed, false);
   assert.equal(none.total, 0);
-  const broken = await search("abc-123", "refs/heads/no-such-branch");
+  const self: Record<string, unknown> = {};
+  const broken = await search("abc-123", "refs/heads/no-such-branch", self);
   assert.equal(broken.failed, true);
+  assert.equal(self.commitIndex, undefined, "a failed read is not kept: the next keystroke asks git again");
 });

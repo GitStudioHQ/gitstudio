@@ -230,8 +230,15 @@ export class ComparePanel {
       return;
     }
     this.lastRenderKey = key;
+    // What the page about to be shown compares — the Commits filter searches
+    // THIS, never this.base/this.head: a swap or a pick sets those at once,
+    // while the old page stays live until the new compare has rendered.
+    this.shown = { repo: active, range: `${base}..${head}` };
     this.panel.webview.html = this.render(result);
   }
+
+  /** The repository and range of the page on screen (set with each render). */
+  private shown: { repo: NonNullable<ReturnType<RepoManager["getActive"]>>; range: string } | undefined;
 
   private async onMessage(m: CompareMessage): Promise<void> {
     const active = this.repos.getActive();
@@ -315,18 +322,23 @@ export class ComparePanel {
         return;
       }
       case "searchCommits": {
-        if (!active) {
+        const shown = this.shown;
+        if (!shown) {
           return;
         }
         // The range's commits (up to COMPARE_SEARCH_LIMIT, newest first),
         // listed once per render and kept: the reader types a character at a
-        // time, and git is asked only the first.
-        const rows = (this.commitIndex ??= logCommits(active, [`${this.base}..${this.head}`], [], COMPARE_SEARCH_LIMIT)
+        // time, and git is asked only the first. A failed read is not kept,
+        // so the next keystroke asks again.
+        const rows = (this.commitIndex ??= logCommits(shown.repo, [shown.range], [], COMPARE_SEARCH_LIMIT)
           .then((all) => all?.map(commitRow))
           .catch(() => undefined));
         const all = await rows;
         if (this.disposed) {
           return;
+        }
+        if (!all && this.commitIndex === rows) {
+          this.commitIndex = undefined;
         }
         const found = all ? matchCommits(all, m.query, COMPARE_COMMIT_LIMIT) : undefined;
         void this.panel.webview.postMessage({
@@ -382,6 +394,8 @@ export class ComparePanel {
       head: this.head,
       threeDot: this.threeDot,
       ahead: result.ahead,
+      // How many of the newest commits the host reads to search past the list.
+      searchLimit: COMPARE_SEARCH_LIMIT,
       behind: result.behind,
       additions: result.additions,
       deletions: result.deletions,
@@ -794,7 +808,8 @@ filterInput.addEventListener("input", () => { filter = filterInput.value.trim().
 // the key go on to the editor.
 function clearOnEscape(input) {
   input.addEventListener("keydown", (e) => {
-    if (e.key !== "Escape" || !input.value) return;
+    // Escape during an IME composition cancels the composition, not the box.
+    if (e.key !== "Escape" || e.isComposing || !input.value) return;
     e.preventDefault();
     e.stopPropagation();
     input.value = "";
@@ -1107,6 +1122,13 @@ function onCommitFilter() {
 }
 
 // The text with every case-insensitive occurrence of q lit.
+// A SHA matches from its start, so only that prefix of the short SHA is lit.
+function shaText(sha, q) {
+  const short = sha.slice(0, 7);
+  const n = q && sha.toLowerCase().indexOf(q.toLowerCase()) === 0 ? Math.min(q.length, 7) : 0;
+  return n ? '<span class="hl">' + escText(short.slice(0, n)) + "</span>" + escText(short.slice(n)) : escText(short);
+}
+
 function markText(text, q) {
   if (!q) return escText(text);
   const lower = text.toLowerCase(), ql = q.toLowerCase();
@@ -1157,7 +1179,11 @@ function renderCommits() {
     partial = commitsCapped && !!commitSearch;
   }
   const count = $("commit-count");
-  count.textContent = !q ? "" : pending ? l10nT("Searching all {0} commits…", DATA.ahead) : l10nT("{0} of {1} commits match", total, DATA.ahead);
+  // Past the host's bound, the count is about the commits it read.
+  const reach = partial ? searched : DATA.ahead;
+  count.textContent = !q ? ""
+    : pending ? (DATA.ahead > DATA.searchLimit ? l10nT("Searching the {0} most recent commits…", DATA.searchLimit) : l10nT("Searching all {0} commits…", DATA.ahead))
+    : l10nT("{0} of {1} commits match", total, reach);
   const nomatch = $("commits-nomatch");
   nomatch.hidden = !(q && !none && !pending && rows.length === 0);
   // When the host could not search the whole range, say how far the search
@@ -1173,7 +1199,7 @@ function renderCommits() {
   rows.forEach((c) => {
     const hit = bodyHit(c, q);
     const row = el("button", "cmp-commit");
-    row.appendChild(el("span", "csha", markText(c.sha.slice(0, 7), q && c.sha.toLowerCase().indexOf(q.toLowerCase()) === 0 ? q.slice(0, 7) : "")));
+    row.appendChild(el("span", "csha", shaText(c.sha, q)));
     const msg = el("span", "msg");
     const subj = el("span", "subject", markText(c.subject, q)); subj.title = c.subject; msg.appendChild(subj);
     if (hit) { const h = el("span", "hit", markText(hit, q)); h.title = hit; msg.appendChild(h); }

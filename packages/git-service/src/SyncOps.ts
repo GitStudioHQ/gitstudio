@@ -272,7 +272,7 @@ export interface PullSeveralUpstreams {
 /** What to tell the user when the branch pulls from several branches (`PullResult.severalUpstreams`). */
 export function pullSeveralUpstreamsMessage(s: PullSeveralUpstreams): string {
   return l10n.t(
-    "'{0}' is set to pull from several branches at once ({1}), and a pull can bring in only one. Choose one with Set upstream in the branch's menu, then pull again.",
+    "'{0}' is set to pull from several branches at once ({1}), and a pull can bring in only one. Set the branch it tracks to one of them, then pull again.",
     s.branch,
     s.upstreams.join(", "),
   );
@@ -870,7 +870,9 @@ export class SyncOps {
     if (head.code !== 0 || !full.startsWith("refs/heads/")) return null;
     const branch = full.slice("refs/heads/".length);
     const merge = await this.proc.run(["config", "--get-all", `branch.${branch}.merge`], { signal });
-    const refs = merge.code === 0 ? merge.stdout.split("\n").map((l) => l.trim()).filter((l) => l.length > 0) : [];
+    // The same branch named twice is one: git merges duplicate heads, and its
+    // answer then is the ordinary one (diverged, or a fast-forward).
+    const refs = merge.code === 0 ? [...new Set(merge.stdout.split("\n").map((l) => l.trim()).filter((l) => l.length > 0))] : [];
     if (refs.length < 2) return null;
     return { branch, upstreams: refs.map((r) => (r.startsWith("refs/heads/") ? r.slice("refs/heads/".length) : r)) };
   }

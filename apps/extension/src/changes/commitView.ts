@@ -6116,6 +6116,10 @@ export class CommitViewProvider
       if (focused && (groupsEl.contains(focused) || stashesEl.contains(focused))) return;
       activeTKey = lit.dataset.tkey;
       applyRoving();
+      // Brought to the row when the light moved from the editor (another diff
+      // tab came to the front): in a long list it can be far off-screen, and
+      // finding it again is what the light is for (#165).
+      if (typeof lit.scrollIntoView === "function") lit.scrollIntoView({ block: "nearest" });
     }
 
     /** The selected rows as {path, kind}, in the order they appear on screen. */

@@ -33,7 +33,8 @@ export function cannotOpen(u: URL, rawUrl: string): CannotOpen {
     } catch {
       // keep it as written
     }
-    return { url: rawUrl, kind: "mail", target: address };
+    // "mailto:?to=…" has no address in its path: show and copy the link itself.
+    return { url: rawUrl, kind: "mail", target: address.trim() || rawUrl };
   }
   return { url: rawUrl, kind: "web", target: rawUrl };
 }
