@@ -32,6 +32,7 @@ loaders[".css"] = (m, f) => {
 const { ComparePanel } = require("../src/compare/comparePanel") as typeof import("../src/compare/comparePanel");
 /* eslint-enable @typescript-eslint/no-require-imports */
 import type { CompareResult } from "../src/compare/refCompare";
+import { jsLiteral } from "../../../scripts/test/js-literal.mjs";
 
 const skip = findChrome() ? false : "no windowless Chrome on this machine (set GS_CHROME)";
 const cleanups: (() => Promise<void> | void)[] = [];
@@ -122,9 +123,9 @@ async function key(page: Page, k: string): Promise<void> {
 const subjects = (page: Page) =>
   page.eval<string[]>(`Array.from(document.querySelectorAll("#commits-list .cmp-commit .subject")).map(function (n) { return n.textContent; })`);
 const shown = (page: Page, id: string) =>
-  page.eval<string>(`(function () { var n = document.getElementById(${JSON.stringify(id)}); return n && !n.hidden && n.offsetParent !== null ? n.textContent.trim() : ""; })()`);
+  page.eval<string>(`(function () { var n = document.getElementById(${jsLiteral(id)}); return n && !n.hidden && n.offsetParent !== null ? n.textContent.trim() : ""; })()`);
 const visible = (page: Page, id: string) =>
-  page.eval<boolean>(`(function () { var n = document.getElementById(${JSON.stringify(id)}); return !!n && n.getBoundingClientRect().height > 0; })()`);
+  page.eval<boolean>(`(function () { var n = document.getElementById(${jsLiteral(id)}); return !!n && n.getBoundingClientRect().height > 0; })()`);
 
 test("typing a ticket id narrows the commits to those whose message holds it; Escape brings them all back", { skip }, async () => {
   const page = await open(result(COMMITS, COMMITS.length));
@@ -208,12 +209,12 @@ test("a capped list asks the host to search the whole range, and shows its answe
   const row = { sha: old.sha, subject: old.subject, body: "Refs: ABC-777", author: old.author, authorEmail: old.authorEmail, rel: "3 months ago" };
   // An answer about another page (the html was replaced meanwhile) is not this page's.
   await page.eval(
-    `window.postMessage(${JSON.stringify({ type: "commitSearch", seq: asked.seq, token: "another-page", query: asked.query, failed: false, commits: [], total: 0 })}, "*")`,
+    `window.postMessage(${jsLiteral({ type: "commitSearch", seq: asked.seq, token: "another-page", query: asked.query, failed: false, commits: [], total: 0 })}, "*")`,
   );
   await new Promise((r) => setTimeout(r, 100));
   assert.equal(await shown(page, "commit-count"), "Searching all 900 commits…", "a stale answer is ignored");
   await page.eval(
-    `window.postMessage(${JSON.stringify({ type: "commitSearch", seq: asked.seq, token: asked.token, query: asked.query, failed: false, commits: [row], total: 1, searched: 900 })}, "*")`,
+    `window.postMessage(${jsLiteral({ type: "commitSearch", seq: asked.seq, token: asked.token, query: asked.query, failed: false, commits: [row], total: 1, searched: 900 })}, "*")`,
   );
   await page.waitFor(`document.querySelectorAll("#commits-list .cmp-commit").length === 1`, 3000);
   assert.deepEqual(await subjects(page), ["fix: the old one"]);
@@ -224,7 +225,7 @@ test("a capped list asks the host to search the whole range, and shows its answe
   await page.waitFor(`window.__posted.filter(function (m) { return m.type === "searchCommits"; }).length >= 2`, 3000);
   const again = await page.eval<{ seq: number; token: string }>(`window.__posted.filter(function (m) { return m.type === "searchCommits"; }).pop()`);
   await page.eval(
-    `window.postMessage(${JSON.stringify({ type: "commitSearch", seq: again.seq, token: again.token, query: "ZZZ-999", failed: false, commits: [], total: 0, searched: 900 })}, "*")`,
+    `window.postMessage(${jsLiteral({ type: "commitSearch", seq: again.seq, token: again.token, query: "ZZZ-999", failed: false, commits: [], total: 0, searched: 900 })}, "*")`,
   );
   await page.waitFor(`!document.getElementById("commits-nomatch").hidden`, 3000);
   assert.equal(await shown(page, "commits-nomatch"), "No commit in this comparison matches “ZZZ-999”.");
@@ -234,7 +235,7 @@ test("a capped list asks the host to search the whole range, and shows its answe
   await page.waitFor(`window.__posted.filter(function (m) { return m.type === "searchCommits"; }).length >= 3`, 3000);
   const third = await page.eval<{ seq: number; token: string }>(`window.__posted.filter(function (m) { return m.type === "searchCommits"; }).pop()`);
   await page.eval(
-    `window.postMessage(${JSON.stringify({ type: "commitSearch", seq: third.seq, token: third.token, query: "QQQ-1", failed: true, commits: [], total: 0 })}, "*")`,
+    `window.postMessage(${jsLiteral({ type: "commitSearch", seq: third.seq, token: third.token, query: "QQQ-1", failed: true, commits: [], total: 0 })}, "*")`,
   );
   await page.waitFor(`!document.getElementById("commits-nomatch").hidden`, 3000);
   assert.equal(await shown(page, "commits-nomatch"), "None of the 4 most recent commits matches “QQQ-1”.");
@@ -244,7 +245,7 @@ test("a capped list asks the host to search the whole range, and shows its answe
   await page.waitFor(`window.__posted.filter(function (m) { return m.type === "searchCommits"; }).length >= 4`, 3000);
   const fourth = await page.eval<{ seq: number; token: string }>(`window.__posted.filter(function (m) { return m.type === "searchCommits"; }).pop()`);
   await page.eval(
-    `window.postMessage(${JSON.stringify({ type: "commitSearch", seq: fourth.seq, token: fourth.token, query: "WWW-2", failed: false, commits: [], total: 0, searched: 300 })}, "*")`,
+    `window.postMessage(${jsLiteral({ type: "commitSearch", seq: fourth.seq, token: fourth.token, query: "WWW-2", failed: false, commits: [], total: 0, searched: 300 })}, "*")`,
   );
   await page.waitFor(`document.getElementById("commits-nomatch").textContent.indexOf("300") >= 0`, 3000);
   assert.equal(await shown(page, "commits-nomatch"), "None of the 300 most recent commits matches “WWW-2”.");
@@ -258,7 +259,7 @@ test("past the host's bound the count is about what it reads, and Escape mid-com
   await page.waitFor(`window.__posted.some(function (m) { return m.type === "searchCommits"; })`, 3000);
   const row = { sha: COMMITS[0].sha, subject: COMMITS[0].subject, body: "Refs: ABC-123", author: "Maya Chen", authorEmail: "maya@example.com", rel: "1 hour ago" };
   await page.eval(
-    `(function (a) { var m = ${JSON.stringify({ type: "commitSearch", query: "ABC-123", failed: false, commits: [row], total: 1, searched: 20000 })}; m.seq = a.seq; m.token = a.token; window.postMessage(m, "*"); })(window.__posted.filter(function (m) { return m.type === "searchCommits"; }).pop())`,
+    `(function (a) { var m = ${jsLiteral({ type: "commitSearch", query: "ABC-123", failed: false, commits: [row], total: 1, searched: 20000 })}; m.seq = a.seq; m.token = a.token; window.postMessage(m, "*"); })(window.__posted.filter(function (m) { return m.type === "searchCommits"; }).pop())`,
   );
   await page.waitFor(`document.getElementById("commit-count").textContent.indexOf("1 of") === 0`, 3000);
   assert.equal(await shown(page, "commit-count"), "1 of 20000 commits match");
@@ -277,11 +278,11 @@ test("a file's patch is taken only from the page that asked for it", { skip }, a
   await page.waitFor(`window.__posted.some(function (m) { return m.type === "loadFileDiff"; })`, 3000);
   const patch = "diff --git a/src/login.ts b/src/login.ts\n--- a/src/login.ts\n+++ b/src/login.ts\n@@ -1 +1 @@\n-old line\n+new line\n";
   // A patch asked for by a page a swap has since replaced: not this page's.
-  await page.eval(`window.postMessage(${JSON.stringify({ type: "fileDiff", path: "src/login.ts", patch: patch.replace("new line", "REVERSED"), token: "another-page" })}, "*")`);
+  await page.eval(`window.postMessage(${jsLiteral({ type: "fileDiff", path: "src/login.ts", patch: patch.replace("new line", "REVERSED"), token: "another-page" })}, "*")`);
   await new Promise((r) => setTimeout(r, 100));
   const body = () => page.eval<string>(`document.querySelector('.file[data-path="src/login.ts"] .file-body').textContent`);
   assert.doesNotMatch(await body(), /REVERSED/);
-  await page.eval(`(function (a) { window.postMessage({ type: "fileDiff", path: "src/login.ts", patch: ${JSON.stringify(patch)}, token: a.token }, "*"); })(window.__posted.filter(function (m) { return m.type === "loadFileDiff"; }).pop())`);
+  await page.eval(`(function (a) { window.postMessage({ type: "fileDiff", path: "src/login.ts", patch: ${jsLiteral(patch)}, token: a.token }, "*"); })(window.__posted.filter(function (m) { return m.type === "loadFileDiff"; }).pop())`);
   await page.waitFor(`document.querySelector('.file[data-path="src/login.ts"] .file-body').textContent.indexOf("new line") >= 0`, 3000);
   assert.deepEqual(page.errors, []);
 });
