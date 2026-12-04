@@ -247,11 +247,35 @@ export interface PullResult extends SyncOpResult {
    */
   detached?: true;
   /**
+   * Set when the branch's config names more than one branch to pull
+   * (`branch.<name>.merge` set several times — by `git config --add`, or
+   * copied by `--track=inherit`), so git fetched and then refused to bring
+   * in several branches at once ("Cannot fast-forward to multiple branches",
+   * "Cannot rebase onto multiple branches"). The user's config, not a fault:
+   * `stderr` is replaced by `pullSeveralUpstreamsMessage`, and `expected`.
+   */
+  severalUpstreams?: PullSeveralUpstreams;
+  /**
    * git's stdout on failure. A merge that conflicts explains itself HERE
    * ("CONFLICT (content): …") and writes nothing to stderr, so a caller that
    * shows only stderr has nothing to say.
    */
   stdout?: string;
+}
+
+export interface PullSeveralUpstreams {
+  branch: string;
+  /** Each `branch.<name>.merge` value, `refs/heads/` dropped. */
+  upstreams: string[];
+}
+
+/** What to tell the user when the branch pulls from several branches (`PullResult.severalUpstreams`). */
+export function pullSeveralUpstreamsMessage(s: PullSeveralUpstreams): string {
+  return l10n.t(
+    "'{0}' is set to pull from several branches at once ({1}), and a pull can bring in only one. Choose one with Set upstream in the branch's menu, then pull again.",
+    s.branch,
+    s.upstreams.join(", "),
+  );
 }
 
 /** What to tell the user when a pull found HEAD detached (`PullResult.detached`). */
@@ -811,6 +835,16 @@ export class SyncOps {
     if (r.code === GIT_PULL_STOPPED_OR_FETCH_FAILED) {
       return failed;
     }
+    // Several branches to pull (see `PullResult.severalUpstreams`) — only when
+    // the pull was left to the branch's config; a remote and branch passed in
+    // name exactly one. Before the divergence: counts against one upstream
+    // would ask "merge or rebase?" about a pull that refuses either way.
+    if (!opts?.branch) {
+      const several = await this.severalUpstreams(signal);
+      if (several) {
+        return { ...failed, stderr: pullSeveralUpstreamsMessage(several), expected: true, severalUpstreams: several };
+      }
+    }
     if (ffOnly) {
       // The fetch half of `pull --ff-only` already ran — and succeeded, or the
       // exit code above would have said so — so the counts below are current.
@@ -822,6 +856,18 @@ export class SyncOps {
       }
     }
     return failed;
+  }
+
+  /** The current branch's upstreams when its config names more than one, else null. */
+  private async severalUpstreams(signal?: AbortSignal): Promise<PullSeveralUpstreams | null> {
+    const head = await this.proc.run(["symbolic-ref", "--quiet", "HEAD"], { signal });
+    const full = head.stdout.trim();
+    if (head.code !== 0 || !full.startsWith("refs/heads/")) return null;
+    const branch = full.slice("refs/heads/".length);
+    const merge = await this.proc.run(["config", "--get-all", `branch.${branch}.merge`], { signal });
+    const refs = merge.code === 0 ? merge.stdout.split("\n").map((l) => l.trim()).filter((l) => l.length > 0) : [];
+    if (refs.length < 2) return null;
+    return { branch, upstreams: refs.map((r) => (r.startsWith("refs/heads/") ? r.slice("refs/heads/".length) : r)) };
   }
 
   /**

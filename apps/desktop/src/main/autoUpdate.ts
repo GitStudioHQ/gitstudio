@@ -308,7 +308,7 @@ export function initAutoUpdate(opts: AutoUpdateOptions): UpdateManager {
     if (!macAsset) {
       // The release exists but has no matching mac asset (e.g. a partial
       // upload) — send the user to the release page rather than dead-ending.
-      void shell.openExternal(RELEASES_PAGE);
+      shell.openExternal(RELEASES_PAGE).catch(() => undefined);
       return { ok: false, message: l10n.t("Couldn't find a macOS download — opened the releases page.") };
     }
     state = "downloading";
