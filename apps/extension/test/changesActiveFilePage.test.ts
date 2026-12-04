@@ -205,3 +205,16 @@ test("in a long list the light moved from the editor is brought into view", { sk
   })()`);
   assert.equal(inView, true, "the lit row is on screen, not 2000px below the fold");
 });
+
+test("a light moved while the user types the commit message does not scroll the composer away", { skip }, async () => {
+  const page = await ChangesPage.open("dark", { width: 520, height: 640 });
+  opened.push(page);
+  const many = Array.from({ length: 80 }, (_, i) => ({ path: `src/file${String(i).padStart(2, "0")}.ts`, status: "M" }));
+  await page.send({ ...STATE, staged: [], stagedCount: 0, merge: [], unstaged: many, stagingModel: "split" });
+  const box = await page.eval<string>(`(function () { var t = document.querySelector("textarea"); t.focus(); return t.tagName; })()`);
+  assert.equal(box, "TEXTAREA");
+  const before = await page.eval<number>(`document.scrollingElement.scrollTop`);
+  await page.send({ type: "activeFile", kind: "unstaged", path: "src/file78.ts" });
+  assert.deepEqual(await lit(page), ["unstaged:src/file78.ts"]);
+  assert.equal(await page.eval<number>(`document.scrollingElement.scrollTop`), before);
+});

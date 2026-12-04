@@ -250,7 +250,8 @@ function openExternalSafely(rawUrl: string): void {
       what.kind === "mail"
         ? l10n.t("No email app on this computer opens mail links.")
         : l10n.t("Couldn't open this link in your browser.");
-    const copy = what.kind === "mail" ? l10n.t("Copy Address") : l10n.t("Copy Link");
+    // A mailto: with no address in it shows (and copies) the link itself.
+    const copy = what.kind === "mail" && what.target !== what.url ? l10n.t("Copy Address") : l10n.t("Copy Link");
     const options = { type: "info" as const, message, detail: what.target, buttons: [copy, l10n.t("OK")], defaultId: 0, cancelId: 1, noLink: true };
     const shown = mainWindow && !mainWindow.isDestroyed() ? dialog.showMessageBox(mainWindow, options) : dialog.showMessageBox(options);
     void shown.then((r) => {

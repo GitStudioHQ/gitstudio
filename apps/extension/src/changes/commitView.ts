@@ -6119,7 +6119,10 @@ export class CommitViewProvider
       // Brought to the row when the light moved from the editor (another diff
       // tab came to the front): in a long list it can be far off-screen, and
       // finding it again is what the light is for (#165).
-      if (typeof lit.scrollIntoView === "function") lit.scrollIntoView({ block: "nearest" });
+      // Not while the user is typing (the commit message): scrolling the
+      // composer away under the caret is worse than a light off-screen.
+      const typing = focused && (focused.tagName === "TEXTAREA" || focused.tagName === "INPUT" || focused.isContentEditable);
+      if (!typing && typeof lit.scrollIntoView === "function") lit.scrollIntoView({ block: "nearest" });
     }
 
     /** The selected rows as {path, kind}, in the order they appear on screen. */

@@ -872,9 +872,11 @@ export class SyncOps {
     const merge = await this.proc.run(["config", "--get-all", `branch.${branch}.merge`], { signal });
     // The same branch named twice is one: git merges duplicate heads, and its
     // answer then is the ordinary one (diverged, or a fast-forward).
-    const refs = merge.code === 0 ? [...new Set(merge.stdout.split("\n").map((l) => l.trim()).filter((l) => l.length > 0))] : [];
+    // "main" and "refs/heads/main" are the same branch to git, too.
+    const short = (r: string) => (r.startsWith("refs/heads/") ? r.slice("refs/heads/".length) : r);
+    const refs = merge.code === 0 ? [...new Set(merge.stdout.split("\n").map((l) => short(l.trim())).filter((l) => l.length > 0))] : [];
     if (refs.length < 2) return null;
-    return { branch, upstreams: refs.map((r) => (r.startsWith("refs/heads/") ? r.slice("refs/heads/".length) : r)) };
+    return { branch, upstreams: refs };
   }
 
   /**

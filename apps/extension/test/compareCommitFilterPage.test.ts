@@ -267,3 +267,21 @@ test("past the host's bound the count is about what it reads, and Escape mid-com
   assert.equal(await page.eval<string>(`document.getElementById("commit-filter").value`), "ABC-123");
   assert.deepEqual(page.errors, []);
 });
+
+test("a file's patch is taken only from the page that asked for it", { skip }, async () => {
+  const page = await open(result(COMMITS, 4));
+  await page.eval(`(function () {
+    var f = document.querySelector('.file[data-path="src/login.ts"]');
+    if (!f.classList.contains("open")) toggleFile(f); else loadDiffInto(f);
+  })()`);
+  await page.waitFor(`window.__posted.some(function (m) { return m.type === "loadFileDiff"; })`, 3000);
+  const patch = "diff --git a/src/login.ts b/src/login.ts\n--- a/src/login.ts\n+++ b/src/login.ts\n@@ -1 +1 @@\n-old line\n+new line\n";
+  // A patch asked for by a page a swap has since replaced: not this page's.
+  await page.eval(`window.postMessage(${JSON.stringify({ type: "fileDiff", path: "src/login.ts", patch: patch.replace("new line", "REVERSED"), token: "another-page" })}, "*")`);
+  await new Promise((r) => setTimeout(r, 100));
+  const body = () => page.eval<string>(`document.querySelector('.file[data-path="src/login.ts"] .file-body').textContent`);
+  assert.doesNotMatch(await body(), /REVERSED/);
+  await page.eval(`(function (a) { window.postMessage({ type: "fileDiff", path: "src/login.ts", patch: ${JSON.stringify(patch)}, token: a.token }, "*"); })(window.__posted.filter(function (m) { return m.type === "loadFileDiff"; }).pop())`);
+  await page.waitFor(`document.querySelector('.file[data-path="src/login.ts"] .file-body').textContent.indexOf("new line") >= 0`, 3000);
+  assert.deepEqual(page.errors, []);
+});

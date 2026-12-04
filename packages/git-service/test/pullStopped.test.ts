@@ -549,6 +549,7 @@ test("a merge pull takes several branches (an octopus), so its failure keeps git
 test("the same branch named twice is one upstream: the pull asks as usual", async () => {
   const { clone, ctx } = collidingClone();
   gitIn(clone, ["config", "--add", "branch.main.merge", "refs/heads/main"]);
+  gitIn(clone, ["config", "--add", "branch.main.merge", "main"]);
   const r = await ctx.sync.pull();
   assert.equal(r.severalUpstreams, undefined);
   assert.ok(r.diverged, "a diverged branch still asks merge or rebase");

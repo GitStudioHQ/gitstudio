@@ -40,7 +40,7 @@ type CompareMessage =
   | { type: "setMode"; threeDot: boolean }
   | { type: "openCommit"; sha: string }
   | { type: "openFile"; path: string; oldPath?: string }
-  | { type: "loadFileDiff"; path: string; oldPath?: string }
+  | { type: "loadFileDiff"; path: string; oldPath?: string; token?: string }
   /** The Commits filter, over the whole range: the list the page holds is
    *  capped, and a commit past the cap must still be found. */
   | { type: "searchCommits"; query: string; seq: number; token: string }
@@ -233,12 +233,21 @@ export class ComparePanel {
     // What the page about to be shown compares — the Commits filter searches
     // THIS, never this.base/this.head: a swap or a pick sets those at once,
     // while the old page stays live until the new compare has rendered.
-    this.shown = { repo: active, range: `${base}..${head}` };
+    this.shown = { repo: active, range: `${base}..${head}`, base, head, threeDot, filesLeftRef: result.filesLeftRef };
     this.panel.webview.html = this.render(result);
   }
 
   /** The repository and range of the page on screen (set with each render). */
-  private shown: { repo: NonNullable<ReturnType<RepoManager["getActive"]>>; range: string } | undefined;
+  private shown:
+    | {
+        repo: NonNullable<ReturnType<RepoManager["getActive"]>>;
+        range: string;
+        base: string;
+        head: string;
+        threeDot: boolean;
+        filesLeftRef: string;
+      }
+    | undefined;
 
   private async onMessage(m: CompareMessage): Promise<void> {
     const active = this.repos.getActive();
@@ -280,33 +289,38 @@ export class ComparePanel {
         return;
       }
       case "openFile": {
-        if (!active) {
+        // The file's diff as the page on screen shows it (see `shown`): the
+        // left side depends on the dot-mode (merge-base for 3-dot), resolved
+        // into `filesLeftRef` for that render.
+        const shown = this.shown;
+        if (!shown) {
           return;
         }
-        // The left side depends on the dot-mode (merge-base for 3-dot); the
-        // panel already resolved it into `filesLeftRef` for the current render.
         await openCompareFileDiff({
-          root: active.root,
-          refA: this.filesLeftRef,
-          refB: this.head,
+          root: shown.repo.root,
+          refA: shown.filesLeftRef,
+          refB: shown.head,
           path: m.path,
           oldPath: m.oldPath,
         });
         return;
       }
       case "loadFileDiff": {
-        if (!active) {
+        // About the page on screen (see `shown`), and answered with its token:
+        // a patch for a page a swap has since replaced is not this page's.
+        const shown = this.shown;
+        if (!shown) {
           return;
         }
         let patch = "";
         try {
           patch = await fileDiffPatch(
-            active,
-            this.base,
-            this.head,
+            shown.repo,
+            shown.base,
+            shown.head,
             m.path,
             m.oldPath,
-            this.threeDot,
+            shown.threeDot,
           );
         } catch {
           patch = "";
@@ -318,6 +332,7 @@ export class ComparePanel {
           type: "fileDiff",
           path: m.path,
           patch,
+          token: m.token,
         });
         return;
       }
@@ -364,11 +379,7 @@ export class ComparePanel {
    *  capped list asked for them; dropped by each render. */
   private commitIndex: Promise<CommitRow[] | undefined> | undefined;
 
-  /** The files-left ref for the current render (set in render()). */
-  private filesLeftRef = "";
-
   private render(result: CompareResult): string {
-    this.filesLeftRef = result.filesLeftRef;
     this.commitIndex = undefined;
     // What each side is CALLED; git is always handed this.base / this.head.
     const baseName = compareRefLabel(this.base);
@@ -957,7 +968,7 @@ function loadDiffInto(fileEl) {
     body.dataset.requested = "1";
     body.innerHTML = '<div class="diff-loading">Loading diff…</div>';
     const f = DATA.files.find((x) => x.path === p);
-    vscode.postMessage({ type: "loadFileDiff", path: p, oldPath: f && f.oldPath });
+    vscode.postMessage({ type: "loadFileDiff", path: p, oldPath: f && f.oldPath, token: DATA.token });
   }
 }
 
@@ -1348,6 +1359,7 @@ window.addEventListener("message", (e) => {
     return;
   }
   if (msg.type === "fileDiff") {
+    if (msg.token !== DATA.token) return; // a patch asked for by a page since replaced
     patches.set(msg.path, msg.patch);
     const fileEl = document.querySelector('.file[data-path="' + (window.CSS && CSS.escape ? CSS.escape(msg.path) : msg.path) + '"]');
     if (fileEl && fileEl.classList.contains("open")) renderDiffInto(fileEl.querySelector(".file-body"), msg.patch);
