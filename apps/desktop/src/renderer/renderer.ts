@@ -9369,7 +9369,8 @@ class App {
         set("cloud", l10n.t("Publish"), publishTitle, "publish", !!s?.branch && s.noUpstream);
         set("sync", l10n.t("Fetch"), l10n.t("Fetch updates for {0}", where), "fetch", !!s);
         set("arrow-down", pullLabel, pullTitle, "pull", !!s?.branch && !s.noUpstream, s?.behind);
-        const canPush = !!s?.branch && !s.noUpstream && s.ahead > 0;
+        // The push destination can differ from the upstream used to calculate ahead.
+        const canPush = !!s?.branch && !s.noUpstream;
         set("arrow-up", pushLabel, pushTitle, "push", canPush, s?.ahead);
         if (wrap.firstElementChild !== buttons.fetch) {
           wrap.replaceChildren(buttons.fetch, buttons.pull, buttons.push, buttons.publish);
