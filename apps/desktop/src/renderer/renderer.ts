@@ -9322,7 +9322,7 @@ class App {
       wrap.classList.toggle("sync-expanded", expanded);
       wrap.classList.toggle("busy", !!busy);
       caret.disabled = !!busy;
-      const set = (icon: string, label: string, title: string, action: SyncAction, enabled = true): void => {
+      const set = (icon: string, label: string, title: string, action: SyncAction, enabled = true, count = 0): void => {
         const button = expanded ? buttons[action] : main;
         const running = !!busy && (!expanded || busy === action);
         if (running) {
@@ -9339,6 +9339,11 @@ class App {
         const image = glyph(icon);
         image.classList.toggle("spin", running);
         button.replaceChildren(image, span(label, "sync-label"));
+        if (expanded && count > 0) {
+          const countLabel = span(String(count), "sync-count");
+          countLabel.setAttribute("aria-hidden", "true");
+          button.append(countLabel);
+        }
         button.title = title;
         button.setAttribute("aria-label", label);
         button.disabled = !!busy || !enabled;
@@ -9351,6 +9356,8 @@ class App {
       // aimed at a repository nothing else on screen mentioned. Name it.
       const where = this.currentRepo?.name ?? l10n.t("this repository");
       const publishTitle = l10n.t("Publish this branch of {0} to its remote", where);
+      const pullLabel = s?.behind ? l10n.t("Pull {0}", s.behind) : l10n.t("Pull");
+      const pushLabel = s?.ahead ? l10n.t("Push {0}", s.ahead) : l10n.t("Push");
       const pullTitle = s?.behind
         ? l10n.t("Pull {0} into {1} from {2}", plural(s.behind, "commit"), where, String(s.upstream))
         : l10n.t("Pull into {0}", where);
@@ -9361,9 +9368,9 @@ class App {
         wrap.classList.remove("has-action");
         set("cloud", l10n.t("Publish"), publishTitle, "publish", !!s?.branch && s.noUpstream);
         set("sync", l10n.t("Fetch"), l10n.t("Fetch updates for {0}", where), "fetch", !!s);
-        set("arrow-down", l10n.t("Pull"), pullTitle, "pull", !!s?.branch && !s.noUpstream);
+        set("arrow-down", pullLabel, pullTitle, "pull", !!s?.branch && !s.noUpstream, s?.behind);
         const canPush = !!s?.branch && !s.noUpstream && s.ahead > 0;
-        set("arrow-up", canPush ? l10n.t("Push {0}", s.ahead) : l10n.t("Push"), pushTitle, "push", canPush);
+        set("arrow-up", pushLabel, pushTitle, "push", canPush, s?.ahead);
         if (wrap.firstElementChild !== buttons.fetch) {
           wrap.replaceChildren(buttons.fetch, buttons.pull, buttons.push, buttons.publish);
         }
@@ -9375,9 +9382,9 @@ class App {
       if (s.noUpstream) {
         set("cloud", l10n.t("Publish"), publishTitle, "publish");
       } else if (s.behind > 0) {
-        set("arrow-down", l10n.t("Pull {0}", s.behind), pullTitle, "pull");
+        set("arrow-down", pullLabel, pullTitle, "pull");
       } else if (s.ahead > 0) {
-        set("arrow-up", l10n.t("Push {0}", s.ahead), pushTitle, "push");
+        set("arrow-up", pushLabel, pushTitle, "push");
       } else {
         set("sync", l10n.t("Fetch"), l10n.t("{0} is up to date with {1} — fetch for updates", where, String(s.upstream)), "fetch");
       }

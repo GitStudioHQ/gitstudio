@@ -1205,12 +1205,12 @@ button.repo-folder-chip:focus-visible,
 .sync-expanded .sync-main:enabled:hover { background: var(--app-hover); }
 .sync-expanded .sync-main:disabled { opacity: 0.55; cursor: default; }
 .sync-expanded ~ .topbar-openin { margin-inline-start: 4px; }
+.sync-expanded .sync-count { display: none; }
 .topbar.is-tighter .sync-expanded .sync-main { gap: 0; padding: 0 7px; }
 .topbar.is-tighter .sync-expanded .sync-label {
-  max-width: 0;
-  overflow: hidden;
-  opacity: 0;
+  display: none;
 }
+.topbar.is-tighter .sync-expanded .sync-count { display: inline; margin-inline-start: 4px; }
 .sync-caret {
   display: inline-flex;
   align-items: center;
