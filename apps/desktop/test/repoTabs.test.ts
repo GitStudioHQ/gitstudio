@@ -448,6 +448,20 @@ test("row 14: a folder that is gone is never handed to git to count", async () =
   assert.deepEqual(st, { "/r/here": { dirty: 2 }, "/r/gone": { gone: true } });
 });
 
+test("tab change count clears on the next read after the working tree is clean", async () => {
+  const repo = mkdtempSync(join(tmpdir(), "gs-tab-dirty-"));
+  try {
+    execFileSync("git", ["-c", "init.defaultBranch=main", "init", repo], { stdio: "ignore" });
+    const file = join(repo, "work.txt");
+    writeFileSync(file, "work\n");
+    assert.equal((await tabStatuses([repo]))[repo]?.dirty, 1);
+    rmSync(file);
+    assert.equal((await tabStatuses([repo]))[repo]?.dirty, 0);
+  } finally {
+    removeTempRepo(repo);
+  }
+});
+
 test("row 14: a tab whose folder is gone still switches and closes, by any spelling", async () => {
   // The real realpath: the folder is not on disk at all, so it falls back to
   // a lexical resolve — and must still find the tab.
