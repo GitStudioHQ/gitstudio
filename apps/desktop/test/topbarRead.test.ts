@@ -46,7 +46,7 @@ test("the same answer shared by two asks (the cache's in-flight dedupe) paints f
 test("the renderer reads its top bar through the tickets, never the route generation", () => {
   const src = readFileSync(resolve(__dirname, "../src/renderer/renderer.ts"), "utf8");
   const body = (name: string): string => {
-    const at = src.indexOf(`  private async ${name}(): Promise<void> {`);
+    const at = src.indexOf(`  private async ${name}(`);
     assert.ok(at >= 0, `${name} is where it was`);
     const end = src.indexOf("\n  }\n", at);
     return src.slice(at, end);

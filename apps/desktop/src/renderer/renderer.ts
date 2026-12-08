@@ -223,6 +223,8 @@ function sameTargetContent(a: SectionTarget | undefined, b: SectionTarget | unde
   );
 }
 
+type SyncAction = "fetch" | "pull" | "push" | "publish";
+
 /**
  * One repository tab's whole app — its screen (top bar, rail, view host,
  * terminal dock) and every piece of state behind it (issue #32).
@@ -367,6 +369,7 @@ class App {
   private stagingModelPref: "split" | "checkboxes" = "split";
   /** Fetch with --prune so branches deleted on the remote drop out — issue #23. */
   private pruneOnFetchPref = true;
+  private separateSyncButtons = false;
   /**
    * Look commit authors' pictures up on Gravatar (Settings ▸ Appearance). One
    * switch for every surface that draws an author — the flag itself lives in
@@ -599,8 +602,8 @@ class App {
    *  live Commit button over a clean tree. */
   private changesHaveWork = false;
   private syncCommitEnabled: (() => void) | undefined;
-  /** True while a fetch/pull/push is in flight — locks the sync trigger. */
-  private syncing = false;
+  /** The remote action in flight, which locks the sync controls. */
+  private syncing?: SyncAction;
   /** Theme preference: follow the OS, or pin light/dark. */
   private themeMode: ThemeMode = "system";
   /** Dock icon preference: "auto" follows the resolved theme, or pin light/dark. */
@@ -792,6 +795,7 @@ class App {
     if (typeof prefs.pruneOnFetch === "boolean") {
       this.pruneOnFetchPref = prefs.pruneOnFetch;
     }
+    this.separateSyncButtons = prefs.separateSyncButtons === true;
     if (typeof prefs.gravatar === "boolean") {
       this.gravatarPref = prefs.gravatar;
     }
@@ -856,7 +860,12 @@ class App {
     // Shared preferences may have moved while this tab was in the back.
     const wasCollapsed = this.railCollapsed;
     const wasWidth = this.railWidth;
+    const hadSeparateSyncButtons = this.separateSyncButtons;
     this.readSharedPrefs();
+    if (hadSeparateSyncButtons !== this.separateSyncButtons) {
+      this.renderSyncWidget?.(this.syncStatus);
+      this.syncAppearanceCard?.();
+    }
     if (this.railEl && (wasCollapsed !== this.railCollapsed || wasWidth !== this.railWidth)) {
       this.railEl.classList.toggle("collapsed", this.railCollapsed);
       this.railEl.style.width = this.railCollapsed ? "" : `${this.railWidth}px`;
@@ -1445,6 +1454,7 @@ class App {
       currentView: this.currentView,
       stagingModel: this.stagingModelPref,
       pruneOnFetch: this.pruneOnFetchPref,
+      separateSyncButtons: this.separateSyncButtons,
       gravatar: this.gravatarPref,
       compareFileListW: this.compareFileListW,
       compareView: this.compareView,
@@ -2177,6 +2187,9 @@ class App {
       return;
     }
     if (gen !== this.routeGen) return;
+    // The branch list and toolbar read upstream counts through different channels.
+    await this.updateSync(0).catch(() => {});
+    if (gen !== this.routeGen) return;
     // Stashes join the ref manager: they're refs too, and this is the only
     // browsable surface they have.
     let stashes: StashInfo[] = [];
@@ -2702,6 +2715,7 @@ class App {
       if (live !== this.routeGen) return;
       await this.refreshRefs();
       locals = await gget("branches:list", undefined);
+      await this.updateSync(0).catch(() => {});
       try {
         stashes = await host.invoke("stash:list", undefined);
         stashFailed = false;
@@ -3749,6 +3763,7 @@ class App {
         return;
       }
       bust("branches");
+      bust("sync:status");
       await this.refreshBranchesSoft();
       toast(l10n.t("Fetched from every remote."), "success");
     });
@@ -5773,6 +5788,17 @@ class App {
     picRow.append(picBox, picText);
     picBox.addEventListener("change", () => this.setGravatarPref(picBox.checked));
 
+    const syncRow = el("label", "settings-check");
+    const syncBox = document.createElement("input");
+    syncBox.type = "checkbox";
+    syncBox.checked = this.separateSyncButtons;
+    syncRow.append(syncBox, span(l10n.t("Show separate Fetch, Pull, Push, and Publish buttons")));
+    syncBox.addEventListener("change", () => {
+      this.separateSyncButtons = syncBox.checked;
+      this.persist();
+      this.renderSyncWidget?.(this.syncStatus);
+    });
+
     // Let a theme change from anywhere else — ⌘K, the menu, an OS flip — bring
     // these controls up to date without rebuilding the page around them.
     this.syncAppearanceCard = (): void => {
@@ -5799,6 +5825,7 @@ class App {
       }
       syncLogoPreview();
       picBox.checked = this.gravatarPref;
+      syncBox.checked = this.separateSyncButtons;
     };
     // The preview trails the segment so the card's two segmented controls keep
     // one left edge. What made it read as a fourth segment was its BORDER —
@@ -5806,7 +5833,7 @@ class App {
     // so it lost the border, gained a plinth, and stands off by --sp-4.
     logoRow.append(logoSeg, preview);
 
-    body.append(sub, seg, styleLabel, styleSub, styleRow, logoLabel, logoSub, logoRow, picRow, ...this.settingsLanguageField());
+    body.append(sub, seg, styleLabel, styleSub, styleRow, logoLabel, logoSub, logoRow, picRow, syncRow, ...this.settingsLanguageField());
     return card;
   }
 
@@ -9280,26 +9307,52 @@ class App {
 
   private buildSyncWidget(): HTMLElement {
     const wrap = el("div", "topbar-sync");
-    const main = el("button", "sync-main");
-    const caret = el("button", "sync-caret");
+    const main = el("button", "sync-main") as HTMLButtonElement;
+    const caret = el("button", "sync-caret") as HTMLButtonElement;
     caret.title = l10n.t("Sync options");
     caret.setAttribute("aria-label", l10n.t("Sync options"));
     caret.appendChild(glyph("chevron-down"));
     caret.addEventListener("click", () => this.openSyncMenu(caret));
-    wrap.append(main, caret);
+    const buttons = {
+      publish: el("button", "sync-main") as HTMLButtonElement,
+      fetch: el("button", "sync-main") as HTMLButtonElement,
+      pull: el("button", "sync-main") as HTMLButtonElement,
+      push: el("button", "sync-main") as HTMLButtonElement,
+    };
 
     this.renderSyncWidget = (s: SyncStatus | undefined): void => {
-      main.replaceChildren();
-      (main as HTMLButtonElement).disabled = false; // clears doSync's in-flight state
-      if (!s || !s.branch) {
-        wrap.style.display = "none";
-        return;
-      }
-      wrap.style.display = "";
-      const set = (icon: string, label: string, title: string, fn: () => void): void => {
-        main.append(glyph(icon), span(label));
-        main.title = title;
-        main.onclick = fn;
+      const expanded = this.separateSyncButtons;
+      const busy = this.syncing;
+      wrap.style.display = expanded || s?.branch ? "" : "none";
+      wrap.classList.toggle("sync-expanded", expanded);
+      wrap.classList.toggle("busy", !!busy);
+      caret.disabled = !!busy;
+      const set = (icon: string, label: string, title: string, action: SyncAction, enabled = true, count = 0): void => {
+        const button = expanded ? buttons[action] : main;
+        const running = !!busy && (!expanded || busy === action);
+        if (running) {
+          const progress = {
+            fetch: l10n.t("Fetching…"),
+            pull: l10n.t("Pulling…"),
+            publish: l10n.t("Publishing…"),
+            push: l10n.t("Pushing…"),
+          }[busy];
+          icon = "sync";
+          title = progress;
+          if (!expanded) label = progress;
+        }
+        const image = glyph(icon);
+        image.classList.toggle("spin", running);
+        button.replaceChildren(image, span(label, "sync-label"));
+        if (expanded && count > 0) {
+          const countLabel = span(String(count), "sync-count");
+          countLabel.setAttribute("aria-hidden", "true");
+          button.append(countLabel);
+        }
+        button.title = title;
+        button.setAttribute("aria-label", label);
+        button.disabled = !!busy || !enabled;
+        button.onclick = () => void this.doSync(action);
       };
       // Every one of these acts on the repository OPEN on this machine — which,
       // while you are reading someone else's repository on the browse page, is
@@ -9307,28 +9360,39 @@ class App {
       // named neither, so the one live write control in the chrome was silently
       // aimed at a repository nothing else on screen mentioned. Name it.
       const where = this.currentRepo?.name ?? l10n.t("this repository");
-      if (s.noUpstream) {
-        set("cloud", l10n.t("Publish"), l10n.t("Publish this branch of {0} to its remote", where), () => void this.doSync("publish"));
-        wrap.classList.add("has-action");
-      } else if (s.behind > 0) {
-        set(
-          "arrow-down",
-          l10n.t("Pull {0}", s.behind),
-          l10n.t("Pull {0} into {1} from {2}", plural(s.behind, "commit"), where, String(s.upstream)),
-          () => void this.doSync("pull"),
-        );
-        wrap.classList.add("has-action");
-      } else if (s.ahead > 0) {
-        set(
-          "arrow-up",
-          l10n.t("Push {0}", s.ahead),
-          l10n.t("Push {0} from {1} to {2}", plural(s.ahead, "commit"), where, String(s.upstream)),
-          () => void this.doSync("push"),
-        );
-        wrap.classList.add("has-action");
-      } else {
-        set("sync", l10n.t("Fetch"), l10n.t("{0} is up to date with {1} — fetch for updates", where, String(s.upstream)), () => void this.doSync("fetch"));
+      const publishTitle = l10n.t("Publish this branch of {0} to its remote", where);
+      const pullLabel = s?.behind ? l10n.t("Pull {0}", s.behind) : l10n.t("Pull");
+      const pushLabel = s?.ahead ? l10n.t("Push {0}", s.ahead) : l10n.t("Push");
+      const pullTitle = s?.behind
+        ? l10n.t("Pull {0} into {1} from {2}", plural(s.behind, "commit"), where, String(s.upstream))
+        : l10n.t("Pull into {0}", where);
+      const pushTitle = s?.ahead
+        ? l10n.t("Push {0} from {1} to {2}", plural(s.ahead, "commit"), where, String(s.upstream))
+        : l10n.t("Push");
+      if (expanded) {
         wrap.classList.remove("has-action");
+        set("cloud", l10n.t("Publish"), publishTitle, "publish", !!s?.branch && s.noUpstream);
+        set("sync", l10n.t("Fetch"), l10n.t("Fetch updates for {0}", where), "fetch", !!s);
+        set("arrow-down", pullLabel, pullTitle, "pull", !!s?.branch && !s.noUpstream, s?.behind);
+        // The push destination can differ from the upstream used to calculate ahead.
+        const canPush = !!s?.branch && !s.noUpstream;
+        set("arrow-up", pushLabel, pushTitle, "push", canPush, s?.ahead);
+        if (wrap.firstElementChild !== buttons.fetch) {
+          wrap.replaceChildren(buttons.fetch, buttons.pull, buttons.push, buttons.publish);
+        }
+        return;
+      }
+      if (wrap.firstElementChild !== main) wrap.replaceChildren(main, caret);
+      if (!s?.branch) return;
+      wrap.classList.toggle("has-action", s.noUpstream || s.behind > 0 || s.ahead > 0);
+      if (s.noUpstream) {
+        set("cloud", l10n.t("Publish"), publishTitle, "publish");
+      } else if (s.behind > 0) {
+        set("arrow-down", pullLabel, pullTitle, "pull");
+      } else if (s.ahead > 0) {
+        set("arrow-up", pushLabel, pushTitle, "push");
+      } else {
+        set("sync", l10n.t("Fetch"), l10n.t("{0} is up to date with {1} — fetch for updates", where, String(s.upstream)), "fetch");
       }
     };
     this.renderSyncWidget(this.syncStatus);
@@ -9344,7 +9408,7 @@ class App {
     return chip;
   }
 
-  private async updateSync(): Promise<void> {
+  private async updateSync(ttl = 4000): Promise<void> {
     // The operation chip and badge ride along: every path that refreshes the
     // branch's sync state is a path that can have started or ended one.
     void host
@@ -9360,7 +9424,7 @@ class App {
     // The same rule as the pill's (topbarRead.ts): an older answer never
     // paints over a newer one.
     const ticket = this.syncRead.ask();
-    const status = await gget("sync:status", undefined, 4000);
+    const status = await gget("sync:status", undefined, ttl);
     if (!this.syncRead.land(ticket)) return;
     this.syncStatus = status;
     this.renderSyncWidget?.(this.syncStatus);
@@ -9437,28 +9501,10 @@ class App {
     this.routeView("changes", true);
   }
 
-  private async doSync(action: "fetch" | "pull" | "push" | "publish"): Promise<void> {
-    if (this.syncing) return; // lock the trigger against double-invocation
-    this.syncing = true;
-    // This TAB's widget: a document query answers for whichever tab is in front.
-    const widget = (this.screenEl ?? document).querySelector(".topbar-sync");
-    widget?.classList.add("busy");
-    // Live in-flight state: the widget shows WHAT it's doing with a spinning
-    // icon ("Pulling… / Pushing…"), not just a dimmed button.
-    const main = widget?.querySelector<HTMLButtonElement>(".sync-main");
-    if (main) {
-      const verbing =
-        action === "fetch"
-          ? l10n.t("Fetching…")
-          : action === "pull"
-            ? l10n.t("Pulling…")
-            : action === "publish"
-              ? l10n.t("Publishing…")
-              : l10n.t("Pushing…");
-      main.replaceChildren(glyph("sync"), span(verbing));
-      main.querySelector(".glyph")?.classList.add("spin");
-      main.disabled = true;
-    }
+  private async doSync(action: SyncAction): Promise<void> {
+    if (this.syncing) return;
+    this.syncing = action;
+    this.renderSyncWidget?.(this.syncStatus);
     try {
       // Pull goes through the shared flow: a diverged branch comes back as a
       // question (merge / rebase / cancel), never as git's config advice — and
@@ -9526,10 +9572,7 @@ class App {
               : l10n.t("Push failed.");
       toast(cleanErr(e) || failMsg, "error");
     } finally {
-      this.syncing = false;
-      (this.screenEl ?? document).querySelector(".topbar-sync")?.classList.remove("busy");
-      // Restore the widget from its in-flight face (success already repainted
-      // it via updateSync; this covers the failure path).
+      this.syncing = undefined;
       this.renderSyncWidget?.(this.syncStatus);
     }
   }
@@ -10498,7 +10541,7 @@ class App {
     // touched — deleted the transcript and the Stop button out from under a run
     // that kept going. Held by identity, so nothing is refetched or rebuilt.
     this.invalidateKeptViews();
-    await this.refreshRefs();
+    await Promise.all([this.refreshRefs(), this.updateSync().catch(() => {})]);
     // Settings shows NOTHING derived from the repo's disk state — and this runs
     // on every window FOCUS. Rebuilding it here destroyed the GitHub device-flow
     // card the instant the user came back from authorizing in the browser: the
