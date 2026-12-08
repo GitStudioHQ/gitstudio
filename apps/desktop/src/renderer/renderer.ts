@@ -2187,6 +2187,9 @@ class App {
       return;
     }
     if (gen !== this.routeGen) return;
+    // The branch list and toolbar read upstream counts through different channels.
+    await this.updateSync(0).catch(() => {});
+    if (gen !== this.routeGen) return;
     // Stashes join the ref manager: they're refs too, and this is the only
     // browsable surface they have.
     let stashes: StashInfo[] = [];
@@ -2712,6 +2715,7 @@ class App {
       if (live !== this.routeGen) return;
       await this.refreshRefs();
       locals = await gget("branches:list", undefined);
+      await this.updateSync(0).catch(() => {});
       try {
         stashes = await host.invoke("stash:list", undefined);
         stashFailed = false;
@@ -3759,6 +3763,7 @@ class App {
         return;
       }
       bust("branches");
+      bust("sync:status");
       await this.refreshBranchesSoft();
       toast(l10n.t("Fetched from every remote."), "success");
     });
@@ -9403,7 +9408,7 @@ class App {
     return chip;
   }
 
-  private async updateSync(): Promise<void> {
+  private async updateSync(ttl = 4000): Promise<void> {
     // The operation chip and badge ride along: every path that refreshes the
     // branch's sync state is a path that can have started or ended one.
     void host
@@ -9419,7 +9424,7 @@ class App {
     // The same rule as the pill's (topbarRead.ts): an older answer never
     // paints over a newer one.
     const ticket = this.syncRead.ask();
-    const status = await gget("sync:status", undefined, 4000);
+    const status = await gget("sync:status", undefined, ttl);
     if (!this.syncRead.land(ticket)) return;
     this.syncStatus = status;
     this.renderSyncWidget?.(this.syncStatus);
@@ -10536,7 +10541,7 @@ class App {
     // touched — deleted the transcript and the Stop button out from under a run
     // that kept going. Held by identity, so nothing is refetched or rebuilt.
     this.invalidateKeptViews();
-    await this.refreshRefs();
+    await Promise.all([this.refreshRefs(), this.updateSync().catch(() => {})]);
     // Settings shows NOTHING derived from the repo's disk state — and this runs
     // on every window FOCUS. Rebuilding it here destroyed the GitHub device-flow
     // card the instant the user came back from authorizing in the browser: the
