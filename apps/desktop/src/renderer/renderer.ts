@@ -4095,6 +4095,7 @@ class App {
         .join(", "),
     });
     row.classList.add("branch-row");
+    row.classList.toggle("is-current", b.current);
     row.dataset.ref = b.name;
     row.title = [
       bn,

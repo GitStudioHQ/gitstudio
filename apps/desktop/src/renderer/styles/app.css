@@ -12797,6 +12797,13 @@ body.vscode-light .log-pane {
    different widths made the ⋯ next to them jitter down the list. */
 .branch-row .sec-row-actions .row-btn:not(.lv-menu-btn) { min-width: 82px; }
 
+.branch-row.is-current {
+  font-weight: 700;
+}
+.branch-row.is-current :is(.sec-row-title, .ab-pill, .av, .row-btn) {
+  font-weight: inherit;
+}
+
 .br-subject {
   min-width: 0;
   overflow: hidden;
