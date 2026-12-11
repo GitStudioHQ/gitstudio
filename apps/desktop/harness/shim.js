@@ -1325,6 +1325,8 @@
   let stashes = [
     { sha: "77aa88", ref: "stash@{0}", message: "WIP: palette streaming groups", time: S(30) },
   ];
+  let stashedChanges = [];
+  if (params.has("stashroundtrip")) stashes = [];
 
   /** Branches that were deleted, so undo can put them back where they were. */
   const deletedBranches = new Map();
@@ -2463,8 +2465,15 @@
     // ?stashkept=1 → the Pop git could not restore the staging of: main
     // applied it and KEPT it (applyForDoor), and says why in the note.
     "stash:pop": (req) =>
-      throughTheDoor(req, "stash", () =>
-        params.get("stashkept")
+      throughTheDoor(req, "stash", () => {
+        if (params.has("stashroundtrip")) {
+          if (!stashes.length || req !== stashes[0].sha) return { ok: false, changed: false, message: "Stash not found" };
+          changedFiles = [...stashedChanges, ...changedFiles];
+          stashes = [];
+          stashedChanges = [];
+          return { ok: true, changed: true };
+        }
+        return params.get("stashkept")
           ? {
               ok: true,
               changed: true,
@@ -2473,8 +2482,8 @@
                 "The stash's staged changes came back unstaged — git couldn't stage them again here — so it was " +
                 "applied, not popped: it stays in the list, still holding them as they were staged.",
             }
-          : { ok: true, changed: true },
-      ),
+          : { ok: true, changed: true };
+      }),
     // A pull request fetched and checked out: the number, or `{ number, stashFirst }`.
     "pr:checkout": (req) => throughTheDoor(req, "checkout", () => ({ ok: true, changed: true })),
     // A rename carries the tracking over UNCHANGED, exactly as `git branch -m`
@@ -2555,6 +2564,14 @@
     // Stash drop, and the restore that undoes it. Mutating, for the same
     // reason the discard fixtures are.
     "stash:list": () => stashes,
+    "stash:save": () => {
+      if (params.has("stashroundtrip")) {
+        stashedChanges = changedFiles;
+        changedFiles = [];
+        stashes = [{ sha: "abc123", ref: "stash@{0}", message: "Working changes", time: S(0) }];
+      }
+      return { ok: true, changed: true };
+    },
     // By sha (what the list and the stash page send), or a ref, as main
     // takes it; a stash that has left the list is the user's state.
     "stash:drop": (ref) => {
