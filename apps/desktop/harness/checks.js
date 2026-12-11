@@ -13555,6 +13555,10 @@
       const split = $$(".diffmode-seg .cmp-mode-btn").find((b) => /split/i.test(text(b)));
       c.ok(!split.classList.contains("active"), "and deselects Split");
       c.ok(!!$(".diffmode-body")?.firstElementChild, "with an editor still in the body");
+      c.ok(!$(".diffmode-nav"), "Inline has no Split navigation buttons");
+      split.click();
+      const [prev, next] = $$(".diffmode-nav button");
+      c.ok(prev && next && !prev.disabled && !next.disabled, "Split offers Previous and Next buttons for a changed file");
     },
 
     /**
