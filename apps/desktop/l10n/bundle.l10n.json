@@ -2502,6 +2502,8 @@
  "Point the submodule at {0}'s commit{1}{2} and stage it": "Point the submodule at {0}'s commit{1}{2} and stage it",
  "Points at {0}'s commit — the tag itself records nothing": "Points at {0}'s commit — the tag itself records nothing",
  "Pop": "Pop",
+ "Pop stash": "Pop stash",
+ "Pop {0} — apply and remove": "Pop {0} — apply and remove",
  "Pop — apply and remove": "Pop — apply and remove",
  "Popped {0}.": "Popped {0}.",
  "Post this comment": "Post this comment",

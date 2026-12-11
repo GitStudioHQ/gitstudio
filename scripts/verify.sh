@@ -4,6 +4,7 @@
 # its own tsconfig, which `tsc -p apps/desktop` alone never sees), the engine
 # purity guard, the translation gates with drift, then the whole suite.
 #
+
 #   npm run verify            # everything
 #   npm run verify -- --fast  # skip the test suite
 set -euo pipefail
