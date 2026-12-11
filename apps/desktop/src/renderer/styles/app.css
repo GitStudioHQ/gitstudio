@@ -12798,7 +12798,11 @@ body.vscode-light .log-pane {
 .branch-row .sec-row-actions .row-btn:not(.lv-menu-btn) { min-width: 82px; }
 
 .branch-row.is-current {
+  background: color-mix(in srgb, var(--sel-fill) 50%, transparent);
   font-weight: 700;
+}
+.branch-row.is-current:hover {
+  background: var(--sel-fill);
 }
 .branch-row.is-current :is(.sec-row-title, .ab-pill, .av, .row-btn) {
   font-weight: inherit;
