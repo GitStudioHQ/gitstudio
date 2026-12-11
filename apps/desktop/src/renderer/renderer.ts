@@ -4077,8 +4077,13 @@ class App {
       time: b.date ? relTime(b.date) : "",
       timeTitle: b.date ? absTime(b.date) : undefined,
       actions,
-      // The row is a PLACE now, not a modal: it routes to the branch's own page.
-      onOpen: () => this.routeView("refdetail", false, { ref: b.name, id: "head" }),
+      onOpen: (event) => {
+        if (event?.metaKey) {
+          if (!b.current) void this.checkoutRef(b.fullName);
+          return;
+        }
+        this.routeView("refdetail", false, { ref: b.name, id: "head" });
+      },
       // What the row says out loud, rather than "Inspect branch main".
       ariaLabel: [
         bn,

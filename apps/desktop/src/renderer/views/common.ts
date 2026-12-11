@@ -763,7 +763,7 @@ export interface SecRowOpts {
    * touch at all. These render muted and gain contrast on hover or focus.
    */
   actions?: HTMLElement[];
-  onOpen: () => void;
+  onOpen: (event?: MouseEvent) => void;
   ariaLabel?: string;
 }
 /**
@@ -937,7 +937,7 @@ export function secRow(o: SecRowOpts): HTMLElement {
  * one tab stop, Enter and Space activate — but only when the key event started
  * on the ROW, so a control inside it keeps its own keys.
  */
-function promoteToDivRow(row: HTMLElement, onOpen: () => void): HTMLElement {
+function promoteToDivRow(row: HTMLElement, onOpen: SecRowOpts["onOpen"]): HTMLElement {
   const inner = row.querySelector('button, a[href], [role="button"], input, select, textarea');
   if (!inner) return row;
   const div = el("div", `${row.className} is-clickable`);

@@ -791,6 +791,7 @@ const CASES = [
   // Reset a branch to its upstream (#32).
   ["the-branch-menu-offers-a-reset-to-its-upstream", "branches"],
   ["branch-context-menu-follows-cursor-x", "branches"],
+  ["command-click-checks-out-a-local-branch", "branches"],
   ["deleting-a-branch-another-worktree-has-says-where-before-asking", "branches"],
   ["resetting-the-current-branch-says-what-goes-and-can-be-undone", "branches"],
   ["resetting-another-branch-leaves-your-working-tree-alone", "branches"],

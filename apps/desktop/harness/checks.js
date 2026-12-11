@@ -16187,6 +16187,27 @@
       c.ok(!!gone && !gone.some((i) => /^Reset to/.test(text(i))), "…nor one whose upstream is gone");
     },
 
+    "command-click-checks-out-a-local-branch": async (f) => {
+      const c = check(f);
+      await settle(500);
+      const row = $(".branch-row:not(.is-current)");
+      if (!row) return c.ok(false, "there is another local branch to check out");
+      const name = row.dataset.ref;
+      const before = window.__GS_ROUTES.length;
+      row.querySelector(".sec-row-title").dispatchEvent(new MouseEvent("click", {
+        bubbles: true, metaKey: true,
+      }));
+      await settle(700);
+      const checkout = window.__GS_INVOKED.findLast(
+        (r) => r.channel === "commit:action" && r.payload?.action === "checkout-ref",
+      );
+      c.eq(checkout?.payload.fullName, `refs/heads/${name}`, "Command-click checks out the clicked branch");
+      c.ok(!window.__GS_ROUTES.slice(before).some((r) => r.view === "refdetail"), "Command-click stays on the list");
+      $(".branch-row").click();
+      await settle(700);
+      c.ok(window.__GS_ROUTES.slice(before).some((r) => r.view === "refdetail"), "a regular click opens branch details");
+    },
+
     "branch-context-menu-follows-cursor-x": async (f) => {
       const c = check(f);
       await settle(1000);
