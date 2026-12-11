@@ -4112,15 +4112,15 @@ class App {
     // Right-click MIRRORS the menu — a shortcut, never a verb's only door.
     row.addEventListener("contextmenu", (e) => {
       e.preventDefault();
-      this.openBranchActions(b, moreBtn);
+      this.openBranchActions(b, row, e.clientX);
     });
     return row;
   }
 
   /** The per-branch action menu: merge / rebase / rename / set-upstream / tag /
    *  delete-remote — the depth that makes Branches a real manager, not a list. */
-  private openBranchActions(b: BranchInfo, anchor: HTMLElement): void {
-    openMenu(anchor, this.branchActionItems(b, anchor));
+  private openBranchActions(b: BranchInfo, anchor: HTMLElement, clientX?: number): void {
+    openMenu(anchor, this.branchActionItems(b, anchor), { clientX });
   }
 
   /**

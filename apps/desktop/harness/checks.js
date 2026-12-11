@@ -16187,6 +16187,38 @@
       c.ok(!!gone && !gone.some((i) => /^Reset to/.test(text(i))), "…nor one whose upstream is gone");
     },
 
+    "branch-context-menu-follows-cursor-x": async (f) => {
+      const c = check(f);
+      await settle(1000);
+      const row = $(".branch-row");
+      const button = row?.querySelector(".lv-menu-btn");
+      if (!button) return c.ok(false, "the branch row has an ellipsis button");
+      const position = () => {
+        const menu = $(".dropdown[role='menu']");
+        return { left: menu?.offsetLeft, top: menu?.offsetTop };
+      };
+      button.click();
+      const buttonPosition = position();
+      c.ok(buttonPosition.left !== undefined, "the ellipsis opens the menu");
+      const bounds = row.getBoundingClientRect();
+      const rightClick = (x, y) => {
+        row.dispatchEvent(new MouseEvent("contextmenu", {
+          bubbles: true, cancelable: true, button: 2, clientX: x, clientY: y,
+        }));
+        return position();
+      };
+      const x = Math.round(bounds.left) + 40;
+      const first = rightClick(x, bounds.top + 3);
+      const second = rightClick(x + 100, bounds.bottom - 3);
+      c.eq(first.left, x, "the menu starts at the first cursor x");
+      c.eq(second.left, x + 100, "another right-click moves the menu horizontally");
+      c.eq(second.top, first.top, "clicking higher or lower on the row keeps the menu at the same height");
+      button.click();
+      const reopened = position();
+      c.eq(reopened.left, buttonPosition.left, "the ellipsis restores its original horizontal placement");
+      c.eq(reopened.top, buttonPosition.top, "the ellipsis restores its original vertical placement");
+    },
+
     /**
      * A branch another worktree has checked out cannot be deleted — git
      * refuses. Delete used to ask "Delete branch" first and then toast git's

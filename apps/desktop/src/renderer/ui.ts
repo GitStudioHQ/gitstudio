@@ -848,6 +848,8 @@ export interface MenuOpts {
    *  kebab at the right edge of a card, whose menu otherwise opened rightward
    *  over whatever sits beside the card (the property rail). */
   align?: "start" | "end";
+  /** Viewport x-coordinate for a context menu. Vertical placement follows the anchor. */
+  clientX?: number;
 }
 
 /** A lightweight popover menu anchored below `anchor`; full keyboard support. */
@@ -865,7 +867,7 @@ export function closeMenu(): void {
 export function openMenu(anchor: HTMLElement, items: MenuItem[], opts: MenuOpts = {}): void {
   // Re-clicking the trigger of an open menu means CLOSE, the way every menu on
   // every platform behaves.
-  if (anchor.getAttribute("aria-expanded") === "true") {
+  if (opts.clientX === undefined && anchor.getAttribute("aria-expanded") === "true") {
     closeMenu();
     return;
   }
@@ -873,7 +875,7 @@ export function openMenu(anchor: HTMLElement, items: MenuItem[], opts: MenuOpts 
   const menu = el("div", "dropdown");
   menu.setAttribute("role", "menu");
   let rect = anchor.getBoundingClientRect();
-  menu.style.left = `${Math.round(rect.left)}px`;
+  menu.style.left = `${Math.round(opts.clientX ?? rect.left)}px`;
   menu.style.top = `${Math.round(rect.bottom + 5)}px`;
   anchor.setAttribute("aria-haspopup", "true");
   anchor.setAttribute("aria-expanded", "true");
@@ -1298,7 +1300,7 @@ export function openMenu(anchor: HTMLElement, items: MenuItem[], opts: MenuOpts 
       // the second pass: the clamped max-width can rewrap the rows and change
       // the width, and the second measurement must re-derive left from it.
       hangRight = true;
-      const toAnchor = Math.floor(rect.right - m.width);
+      const toAnchor = Math.floor((opts.clientX ?? rect.right) - m.width);
       menu.style.left = `${Math.max(GAP, Math.min(toAnchor, Math.floor(window.innerWidth - m.width - GAP)))}px`;
     }
     if (m.left < GAP) menu.style.left = `${GAP}px`;
@@ -1332,7 +1334,7 @@ export function openMenu(anchor: HTMLElement, items: MenuItem[], opts: MenuOpts 
       rect.left > window.innerWidth;
     if (gone) return close(false);
     hangRight = opts.align === "end";
-    menu.style.left = `${Math.round(rect.left)}px`;
+    menu.style.left = `${Math.round(opts.clientX ?? rect.left)}px`;
     menu.style.top = `${Math.round(rect.bottom + 5)}px`;
     menu.style.maxWidth = `${Math.max(160, window.innerWidth - GAP * 2)}px`;
     menu.style.maxHeight = `${Math.max(160, window.innerHeight - GAP * 2)}px`;
