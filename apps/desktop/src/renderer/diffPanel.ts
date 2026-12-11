@@ -93,6 +93,7 @@ export class DiffPanel {
   private inlineWatchdog?: number;
   /** The mode segment, so a fallback can say which view is actually on screen. */
   private seg?: HTMLElement;
+  private changeNav?: HTMLElement;
   /** Whitespace / granularity, so a newly built editor starts where the last
    *  one left off — and so BOTH modes answer to the same setting. */
   private renderOpts: { whitespace: "none" | "trailing"; showInner?: boolean } = diffDefaults();
@@ -402,25 +403,46 @@ export class DiffPanel {
         fileName: file.path,
         rightEditable: false,
       };
-      this.diff = new DiffView(body);
-      this.diff.onToggleTick = (row, staged) => {
+      const diff = new DiffView(body);
+      this.diff = diff;
+      diff.onToggleTick = (row, staged) => {
         void this.toggleTick(file.path, row, staged);
+      };
+      const nav = el("div", "cmp-mode diffmode-nav");
+      const prev = this.changeButton("arrow-up", l10n.t("Previous change (Shift+F7)"), () => diff.goToPrevChange(false));
+      const next = this.changeButton("arrow-down", l10n.t("Next change (F7)"), () => diff.goToNextChange(false));
+      nav.append(prev, next);
+      this.seg?.before(nav);
+      this.changeNav = nav;
+      diff.onCountsChanged = (changes) => {
+        prev.disabled = next.disabled = changes === 0;
       };
       // Start where the last editor left off — a rebuild (a file switch, a
       // mode toggle) used to silently reset the whitespace setting to the
       // default, so the toggle appeared to un-toggle itself.
-      this.diff.setRenderOptions(this.renderOpts);
-      this.diff.render(payload);
+      diff.setRenderOptions(this.renderOpts);
+      diff.render(payload);
       // Staging ticks only where staging means something: a working-tree diff
       // (HEAD on the left) that is not conflicted. A commit diff carries no
       // index text and gets none.
-      this.diff.setStagingState(file.indexText);
+      diff.setStagingState(file.indexText);
+      diff.goToFirstChange();
     } else {
       this.renderInline(body, file);
       if (file.indexText !== undefined) {
         this.showInlineStagingHint(body);
       }
     }
+  }
+
+  private changeButton(icon: string, label: string, jump: () => void): HTMLButtonElement {
+    const button = el("button", "cmp-mode-btn") as HTMLButtonElement;
+    button.type = "button";
+    button.title = label;
+    button.setAttribute("aria-label", label);
+    button.append(glyph(icon));
+    button.addEventListener("click", jump);
+    return button;
   }
 
   /**
@@ -980,6 +1002,8 @@ export class DiffPanel {
     this.inlineWatchdog = undefined;
     this.diff?.dispose();
     this.diff = undefined;
+    this.changeNav?.remove();
+    this.changeNav = undefined;
     this.mountGen++;
     this.unregisterMergeUndo?.();
     this.unregisterMergeUndo = undefined;
