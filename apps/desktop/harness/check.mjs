@@ -791,6 +791,10 @@ const CASES = [
   // Reset a branch to its upstream (#32).
   ["the-branch-menu-offers-a-reset-to-its-upstream", "branches"],
   ["branch-context-menu-follows-cursor-x", "branches"],
+  ["branch-context-menu-follows-cursor-x", "branches~click:.gh-seg-btn:nth-child(2)", { arg: "remotes" }],
+  ["branch-context-menu-follows-cursor-x", "branches~click:.gh-seg-btn:nth-child(3)", { arg: "tags" }],
+  ["branch-context-menu-follows-cursor-x", "branches~click:.gh-seg-btn:nth-child(4)", { arg: "stashes" }],
+  ["branch-context-menu-follows-cursor-x", "branches~click:.gh-seg-btn:nth-child(5)", { arg: "worktrees" }],
   ["command-click-checks-out-a-local-branch", "branches"],
   ["deleting-a-branch-another-worktree-has-says-where-before-asking", "branches"],
   ["resetting-the-current-branch-says-what-goes-and-can-be-undone", "branches"],

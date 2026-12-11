@@ -2989,8 +2989,9 @@ class App {
     more.setAttribute("aria-label", l10n.t("More actions for {0}", said));
     more.setAttribute("aria-haspopup", "menu");
     more.appendChild(glyph("ellipsis"));
-    const menu = (): void => openMenu(more, this.remoteActionItems(r));
-    more.addEventListener("click", menu);
+    const menu = (anchor: HTMLElement, clientX?: number): void =>
+      openMenu(anchor, this.remoteActionItems(r), { clientX });
+    more.addEventListener("click", () => menu(more));
     actions.push(more);
 
     const row = secRow({
@@ -3028,10 +3029,7 @@ class App {
     row.classList.add("ref-row");
     row.dataset.ref = r.name;
     row.title = [said, r.subject].filter(Boolean).join("\n");
-    row.addEventListener("contextmenu", (e) => {
-      e.preventDefault();
-      menu();
-    });
+    this.wireRefRowMenu(row, menu);
     return row;
   }
 
@@ -3061,8 +3059,9 @@ class App {
     more.setAttribute("aria-label", l10n.t("More actions for {0}", said));
     more.setAttribute("aria-haspopup", "menu");
     more.appendChild(glyph("ellipsis"));
-    const menu = (): void => openMenu(more, this.tagActionItems(r));
-    more.addEventListener("click", menu);
+    const menu = (anchor: HTMLElement, clientX?: number): void =>
+      openMenu(anchor, this.tagActionItems(r), { clientX });
+    more.addEventListener("click", () => menu(more));
     actions.push(more);
 
     const row = secRow({
@@ -3104,10 +3103,7 @@ class App {
     row.classList.add("ref-row");
     row.dataset.ref = r.name;
     row.title = [said, r.subject].filter(Boolean).join("\n");
-    row.addEventListener("contextmenu", (e) => {
-      e.preventDefault();
-      menu();
-    });
+    this.wireRefRowMenu(row, menu);
     return row;
   }
 
@@ -3131,8 +3127,8 @@ class App {
     more.setAttribute("aria-label", l10n.t("More actions for {0}", st.ref));
     more.setAttribute("aria-haspopup", "menu");
     more.appendChild(glyph("ellipsis"));
-    const menu = (): void =>
-      openMenu(more, [
+    const menu = (anchor: HTMLElement, clientX?: number): void =>
+      openMenu(anchor, [
         { label: l10n.t("Pop — apply and remove"), icon: "git-stash-pop", onClick: () => void this.stashActLive("pop", st, more) },
         { separator: true },
         {
@@ -3141,8 +3137,8 @@ class App {
           danger: true,
           onClick: () => void this.stashActLive("drop", st, more),
         },
-      ]);
-    more.addEventListener("click", menu);
+      ], { clientX });
+    more.addEventListener("click", () => menu(more));
     actions.push(more);
 
     const row = secRow({
@@ -3157,10 +3153,7 @@ class App {
     });
     row.classList.add("ref-row", "stash-row");
     row.dataset.ref = st.ref;
-    row.addEventListener("contextmenu", (e) => {
-      e.preventDefault();
-      menu();
-    });
+    this.wireRefRowMenu(row, menu);
     return row;
   }
 
@@ -3536,8 +3529,8 @@ class App {
     more.setAttribute("aria-label", l10n.t("More actions for {0}", shown));
     more.setAttribute("aria-haspopup", "menu");
     more.appendChild(glyph("ellipsis"));
-    const menu = (): void =>
-      openMenu(more, [
+    const menu = (anchor: HTMLElement, clientX?: number): void =>
+      openMenu(anchor, [
         { label: l10n.t("Copy path"), icon: "copy", onClick: () => void copyText(shown, l10n.t("Copied the path.")) },
         { separator: true },
         {
@@ -3554,8 +3547,8 @@ class App {
               : undefined,
           onClick: () => void this.removeWorktreeLive(w),
         },
-      ]);
-    more.addEventListener("click", menu);
+      ], { clientX });
+    more.addEventListener("click", () => menu(more));
     actions.push(more);
 
     const pills: HTMLElement[] = [];
@@ -3635,10 +3628,7 @@ class App {
     row.classList.add("ref-row", "worktree-row");
     row.dataset.ref = w.path;
     row.title = shown;
-    row.addEventListener("contextmenu", (e) => {
-      e.preventDefault();
-      menu();
-    });
+    this.wireRefRowMenu(row, menu);
     return row;
   }
 
@@ -4114,10 +4104,14 @@ class App {
     ]
       .filter(Boolean)
       .join("\n");
-    // Right-click MIRRORS the menu — a shortcut, never a verb's only door.
+    this.wireRefRowMenu(row, (anchor, clientX) => this.openBranchActions(b, anchor, clientX));
+    return row;
+  }
+
+  private wireRefRowMenu(row: HTMLElement, open: (anchor: HTMLElement, clientX: number) => void): void {
     row.addEventListener("contextmenu", (e) => {
       e.preventDefault();
-      this.openBranchActions(b, row, e.clientX);
+      open(row, e.clientX);
     });
     row.addEventListener(
       "click",
@@ -4126,7 +4120,6 @@ class App {
       },
       true,
     );
-    return row;
   }
 
   /** The per-branch action menu: merge / rebase / rename / set-upstream / tag /

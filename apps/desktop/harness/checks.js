@@ -16211,15 +16211,18 @@
     "branch-context-menu-follows-cursor-x": async (f) => {
       const c = check(f);
       await settle(1000);
-      const row = $(".branch-row");
+      const kind = new URLSearchParams(location.search).get("arg");
+      const row = $(kind === "worktrees" ? ".worktree-row" : kind === "stashes" ? ".stash-row" : kind ? ".ref-row" : ".branch-row");
       const button = row?.querySelector(".lv-menu-btn");
-      if (!button) return c.ok(false, "the branch row has an ellipsis button");
+      if (!button) return c.ok(false, "the ref row has an ellipsis button");
       const position = () => {
         const menu = $(".dropdown[role='menu']");
         return { left: menu?.offsetLeft, top: menu?.offsetTop };
       };
       button.click();
       const buttonPosition = position();
+      const menuLabels = () => $$(".dropdown[role='menu'] .dropdown-item").map((item) => text(item)).join("\n");
+      const buttonLabels = menuLabels();
       c.ok(buttonPosition.left !== undefined, "the ellipsis opens the menu");
       const bounds = row.getBoundingClientRect();
       const rightClick = (x, y) => {
@@ -16234,6 +16237,7 @@
       c.eq(first.left, x, "the menu starts at the first cursor x");
       c.eq(second.left, x + 100, "another right-click moves the menu horizontally");
       c.eq(second.top, first.top, "clicking higher or lower on the row keeps the menu at the same height");
+      c.eq(menuLabels(), buttonLabels, "both triggers offer the same actions");
       button.click();
       const reopened = position();
       c.eq(reopened.left, buttonPosition.left, "the ellipsis restores its original horizontal placement");
