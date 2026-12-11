@@ -16187,6 +16187,63 @@
       c.ok(!!gone && !gone.some((i) => /^Reset to/.test(text(i))), "…nor one whose upstream is gone");
     },
 
+    "command-click-checks-out-a-local-branch": async (f) => {
+      const c = check(f);
+      await settle(500);
+      const row = $(".branch-row:not(.is-current)");
+      if (!row) return c.ok(false, "there is another local branch to check out");
+      const name = row.dataset.ref;
+      const before = window.__GS_ROUTES.length;
+      row.querySelector(".sec-row-title").dispatchEvent(new MouseEvent("click", {
+        bubbles: true, metaKey: true,
+      }));
+      await settle(700);
+      const checkout = window.__GS_INVOKED.findLast(
+        (r) => r.channel === "commit:action" && r.payload?.action === "checkout-ref",
+      );
+      c.eq(checkout?.payload.fullName, `refs/heads/${name}`, "Command-click checks out the clicked branch");
+      c.ok(!window.__GS_ROUTES.slice(before).some((r) => r.view === "refdetail"), "Command-click stays on the list");
+      $(".branch-row").click();
+      await settle(700);
+      c.ok(window.__GS_ROUTES.slice(before).some((r) => r.view === "refdetail"), "a regular click opens branch details");
+    },
+
+    "branch-context-menu-follows-cursor-x": async (f) => {
+      const c = check(f);
+      await settle(1000);
+      const kind = new URLSearchParams(location.search).get("arg");
+      const row = $(kind === "worktrees" ? ".worktree-row" : kind === "stashes" ? ".stash-row" : kind ? ".ref-row" : ".branch-row");
+      const button = row?.querySelector(".lv-menu-btn");
+      if (!button) return c.ok(false, "the ref row has an ellipsis button");
+      const position = () => {
+        const menu = $(".dropdown[role='menu']");
+        return { left: menu?.offsetLeft, top: menu?.offsetTop };
+      };
+      button.click();
+      const buttonPosition = position();
+      const menuLabels = () => $$(".dropdown[role='menu'] .dropdown-item").map((item) => text(item)).join("\n");
+      const buttonLabels = menuLabels();
+      c.ok(buttonPosition.left !== undefined, "the ellipsis opens the menu");
+      const bounds = row.getBoundingClientRect();
+      const rightClick = (x, y) => {
+        row.dispatchEvent(new MouseEvent("contextmenu", {
+          bubbles: true, cancelable: true, button: 2, clientX: x, clientY: y,
+        }));
+        return position();
+      };
+      const x = Math.round(bounds.left) + 40;
+      const first = rightClick(x, bounds.top + 3);
+      const second = rightClick(x + 100, bounds.bottom - 3);
+      c.eq(first.left, x, "the menu starts at the first cursor x");
+      c.eq(second.left, x + 100, "another right-click moves the menu horizontally");
+      c.eq(second.top, first.top, "clicking higher or lower on the row keeps the menu at the same height");
+      c.eq(menuLabels(), buttonLabels, "both triggers offer the same actions");
+      button.click();
+      const reopened = position();
+      c.eq(reopened.left, buttonPosition.left, "the ellipsis restores its original horizontal placement");
+      c.eq(reopened.top, buttonPosition.top, "the ellipsis restores its original vertical placement");
+    },
+
     /**
      * A branch another worktree has checked out cannot be deleted — git
      * refuses. Delete used to ask "Delete branch" first and then toast git's
