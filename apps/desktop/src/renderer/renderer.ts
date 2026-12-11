@@ -4119,6 +4119,13 @@ class App {
       e.preventDefault();
       this.openBranchActions(b, row, e.clientX);
     });
+    row.addEventListener(
+      "click",
+      () => {
+        if (row.getAttribute("aria-expanded") === "true") closeMenu();
+      },
+      true,
+    );
     return row;
   }
 
