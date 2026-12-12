@@ -3241,6 +3241,7 @@
  "Points at {0}'s commit — the tag itself records nothing": "Odkazuje na commit {0} — samotná značka nic nezaznamenává",
  "Pop": "Pop",
  "Pop stash": "Pop stash",
+ "Pop {0} — apply and remove": "Pop {0} — použít a odstranit",
  "Pop — apply and remove": "Pop — použít a odstranit",
  "Pop “{0}”": "Pop „{0}“",
  "Pop: put these changes back and delete the stash": "Pop: vrátit tyto změny zpět a smazat stash",
