@@ -29,8 +29,7 @@ export interface FitOptions {
    *  to end there when the right has no room. "end": its right edge on the
    *  anchor's right first (a menu under a button at a row's end). */
   align?: "start" | "end";
-  /** Height at the foot of the view that something else covers — the
-   *  desktop's terminal dock (`--dock-reserve`). */
+  /** Distance from the viewport bottom to the lower edge available to the menu. */
   bottomReserve?: number;
 }
 

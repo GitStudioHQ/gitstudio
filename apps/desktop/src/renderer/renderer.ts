@@ -1392,6 +1392,11 @@ class App {
         this.terminalHeight = height;
         this.persist();
       },
+      onViewResize: () => {
+        // Keep the editor in sync with the divider during a drag.
+        const view = this.activeMonacoView;
+        if (view instanceof DiffPanel && !view.isDisposed) view.layout();
+      },
       onCloseDetails: () => this.closeGraphDiff(),
       // One dock per tab: its Output log is this repository's commands.
       root: this.info?.root,

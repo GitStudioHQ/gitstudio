@@ -208,9 +208,10 @@ const CASES = [
   ["run-detail-hides-dead-actions", "actions~open9100"],
   ["run-detail-steps-visible", "actions~open9100"],
   ["row-meta-columns-align", "explore~type:git~key:Enter"],
-  ["the-dock-reserve-tracks-the-dock", "changes~click:.dock-chevron"],
-  ["the-dock-reserve-tracks-the-dock", "branches~click:.dock-chevron"],
-  ["the-dock-reserve-tracks-the-dock", "changes~text:app.css~click:.dock-chevron"],
+  ["the-dock-fits-its-host", "changes~click:.dock-chevron", { height: 820 }],
+  ["the-view-resizes-with-the-dock", "changes~click:.dock-chevron"],
+  ["the-view-resizes-with-the-dock", "branches~click:.dock-chevron"],
+  ["the-view-resizes-with-the-dock", "changes~text:app.css~click:.dock-chevron"],
   ["changing-the-theme-keeps-what-you-typed", "settings"],
   // Settings ▸ Appearance ▸ Dark style: Graphite (default) or Neon, for the
   // window and the Dock; and a window opened on Neon is Neon throughout.

@@ -39,45 +39,15 @@ export class BottomDock {
   private collapsed: boolean;
   private heightPx: number;
 
-  constructor(host: HTMLElement, opts: BottomDockOptions) {
+  private readonly observer = new ResizeObserver(() => this.reclamp());
+
+  constructor(private readonly host: HTMLElement, opts: BottomDockOptions) {
     this.opts = opts;
     this.collapsed = opts.collapsed;
-    // Clamp the RESTORED height against the CURRENT window. A height dragged
-    // out for the terminal was replayed verbatim, so opening the dock later
-    // (e.g. the Diff tab) could leave the graph three rows tall on a smaller
-    // window — or on the same window, simply be far more than the content needs.
-    this.heightPx = BottomDock.clampHeight(opts.height, opts.minHeight ?? 120);
-
-    // The body pops UP above a permanently-pinned footer bar, so the resizer
-    // (drag the body's top edge) and the body sit ABOVE the footer; the footer
-    // bar is the bottom-most, always-visible element — like a status bar.
     this.resizer = el("div", "dock-resizer");
     this.resizer.append(el("div", "dock-resizer-grip"));
     this.resizer.addEventListener("pointerdown", (e) => this.startResize(e));
-    wireResizerKeys(this.resizer, {
-      orientation: "horizontal",
-      // Sentence case, like every other control in the app ("Resize sidebar",
-      // "Resize file list"). `label` is a region name — "Panel", "Terminal" —
-      // and interpolating it verbatim produced the app's only Title Case
-      // accessible name, "Resize Panel".
-      label: opts.label
-        ? l10n.t("Resize {0}", `${opts.label.charAt(0).toLowerCase()}${opts.label.slice(1)}`)
-        : l10n.t("Resize panel"),
-      min: opts.minHeight ?? 120,
-      max: () => BottomDock.clampHeight(Number.MAX_SAFE_INTEGER, opts.minHeight ?? 120),
-      get: () => this.heightPx,
-      set: (h) => {
-        this.heightPx = h;
-        this.bodyEl.style.height = `${h}px`;
-        this.publishReserve();
-        this.opts.onResize?.();
-      },
-      onCommit: () => this.opts.onHeightChange?.(this.heightPx),
-      disabled: () => this.collapsed,
-    });
-
     this.bodyEl = el("div", "dock-body");
-    this.bodyEl.style.height = `${this.heightPx}px`;
 
     // ── The footer bar (always visible): tabs · actions · collapse chevron. ──
     const footer = el("div", "dock-footer");
@@ -101,7 +71,30 @@ export class BottomDock {
     this.root = el("div", "dock-mount" + (this.collapsed ? " collapsed" : ""));
     this.root.append(this.panel);
     host.appendChild(this.root);
-    this.publishReserve();
+    this.heightPx = this.clampHeight(opts.height);
+    this.bodyEl.style.height = `${this.heightPx}px`;
+    this.observer.observe(host);
+
+    wireResizerKeys(this.resizer, {
+      orientation: "horizontal",
+      // Sentence case, like every other control in the app ("Resize sidebar",
+      // "Resize file list"). `label` is a region name — "Panel", "Terminal" —
+      // and interpolating it verbatim produced the app's only Title Case
+      // accessible name, "Resize Panel".
+      label: opts.label
+        ? l10n.t("Resize {0}", `${opts.label.charAt(0).toLowerCase()}${opts.label.slice(1)}`)
+        : l10n.t("Resize panel"),
+      min: opts.minHeight ?? 120,
+      max: () => this.maxHeight(),
+      get: () => this.heightPx,
+      set: (h) => {
+        this.heightPx = this.clampHeight(h);
+        this.bodyEl.style.height = `${this.heightPx}px`;
+        this.opts.onResize?.();
+      },
+      onCommit: () => this.opts.onHeightChange?.(this.heightPx),
+      disabled: () => this.collapsed,
+    });
   }
 
   /** Collapse to just the footer bar, or expand back to footer + body. */
@@ -114,22 +107,16 @@ export class BottomDock {
     if (this.collapsed === collapsed) return;
     this.collapsed = collapsed;
     this.root.classList.toggle("collapsed", collapsed);
+    if (!collapsed) {
+      this.heightPx = this.clampHeight(this.heightPx);
+      this.bodyEl.style.height = `${this.heightPx}px`;
+    }
     this.syncChevron();
-    this.publishReserve();
     this.opts.onResize?.();
   }
 
   isCollapsed(): boolean {
     return this.collapsed;
-  }
-
-  /** Graph popovers use the body height to constrain viewport-relative menus. */
-  private publishReserve(): void {
-    const host = this.root.parentElement ?? this.root;
-    host.style.setProperty(
-      "--dock-reserve",
-      this.collapsed ? "0px" : `${this.heightPx}px`,
-    );
   }
 
   get height(): number {
@@ -158,43 +145,32 @@ export class BottomDock {
     this.resizer.tabIndex = this.collapsed ? -1 : 0;
   }
 
-  /**
-   * The dock may never take more than this share of the window.
-   *
-   * It was 0.6, on the reasoning that below 40% the view above stops being
-   * usable. That is the wrong party's decision: a person reading a long diff in
-   * the dock is not using the graph behind it at that moment, and stopping
-   * their drag at 60% reads as the app refusing. What the ceiling is really for
-   * is making sure there is always a way BACK — enough of the view above to
-   * aim at, and the dock's own footer to collapse from. 0.9 gives that with a
-   * tenth of the window to spare, and `reclamp()` still snaps a dock that no
-   * longer fits after the window shrinks.
-   */
-  private static readonly MAX_SHARE = 0.9;
-
-  static clampHeight(h: number, min = 120): number {
-    const ceiling = Math.max(min, Math.round(window.innerHeight * BottomDock.MAX_SHARE));
-    return Math.max(min, Math.min(ceiling, Math.round(h)));
+  /** Leave a tenth of the host for the view, including when the shell changes size. */
+  private maxHeight(): number {
+    // A detached repository tab has no layout yet. The observer reclamps on mount.
+    if (!this.host.clientHeight) return window.innerHeight;
+    const barAndBorder = this.root.offsetHeight - this.bodyEl.offsetHeight;
+    return Math.max(0, Math.floor(this.host.clientHeight * 0.9) - barAndBorder);
   }
 
-  /** Re-clamp after a window resize so a shrunk window can't leave the dock
-   *  covering everything. */
+  private clampHeight(h: number): number {
+    return Math.min(this.maxHeight(), Math.max(this.opts.minHeight ?? 120, Math.round(h)));
+  }
+
   /** Set the body height (clamped). Used when a surface is opened
    *  programmatically and the stored height is unsuitable for it. */
   setHeight(h: number): void {
-    this.heightPx = BottomDock.clampHeight(h, this.opts.minHeight ?? 120);
+    this.heightPx = this.clampHeight(h);
     this.bodyEl.style.height = `${this.heightPx}px`;
-    this.publishReserve();
     this.opts.onResize?.();
     this.opts.onHeightChange?.(this.heightPx);
   }
 
   reclamp(): void {
-    const next = BottomDock.clampHeight(this.heightPx, this.opts.minHeight ?? 120);
+    const next = this.clampHeight(this.heightPx);
     if (next !== this.heightPx) {
       this.heightPx = next;
       this.bodyEl.style.height = `${next}px`;
-      this.publishReserve();
       this.opts.onResize?.();
     }
   }
@@ -206,13 +182,10 @@ export class BottomDock {
     document.body.classList.add("resizing-v");
     const startY = e.clientY;
     const startH = this.heightPx;
-    const min = this.opts.minHeight ?? 120;
-    const max = BottomDock.clampHeight(Number.MAX_SAFE_INTEGER, min);
     const move = (ev: PointerEvent): void => {
-      const h = Math.max(min, Math.min(max, startH + (startY - ev.clientY)));
+      const h = this.clampHeight(startH + startY - ev.clientY);
       this.heightPx = h;
       this.bodyEl.style.height = `${h}px`;
-      this.publishReserve();
       this.opts.onResize?.();
     };
     const up = (): void => {
@@ -227,6 +200,7 @@ export class BottomDock {
   }
 
   dispose(): void {
+    this.observer.disconnect();
     this.root.remove();
   }
 }

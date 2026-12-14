@@ -697,8 +697,7 @@ export class CommitGraph extends LitElement {
        than the pane below the header: the bottom panel can be 200px tall, and
        a popover that ran off it would leave the Tags group unreachable. The
        two max-heights here are the first paint's; fitBranchesPopover then
-       measures the room the host really has (its bottom, less a dock overlay
-       it publishes as --dock-reserve) and sets both inline. */
+       measures the graph and sets both inline. */
     .gh-branches-pop {
       min-width: 268px;
       max-width: 340px;
@@ -3007,12 +3006,7 @@ export class CommitGraph extends LitElement {
    * to the pane behind. So the shell is then pulled back inside the pane by
    * the overflow, as far as the pane's own left edge allows.
    *
-   * The height is measured too. The CSS caps the shell at 100vh less the
-   * header, but a host may overlay the bottom of the pane: the desktop's
-   * terminal dock is an overlay footer that shrinks nothing above it, and it
-   * publishes its height as `--dock-reserve`, which inherits into this shadow
-   * root. With the dock expanded the picker's tail — the Tags group, the
-   * "N of M ticked" hint — sat under the terminal, and clicked the terminal.
+   * The graph already ends above any dock in the host layout.
    * The list gives its height up first, so the presets, the filter box and
    * the hint stay put; the shell scrolls as a whole only below that.
    */
@@ -3040,10 +3034,7 @@ export class CommitGraph extends LitElement {
       pop.style.right = "auto";
     }
 
-    const reserve =
-      parseFloat(getComputedStyle(this).getPropertyValue("--dock-reserve")) || 0;
-    // The border-box height the shell may have, top edge to the dock.
-    const room = host.bottom - reserve - r.top - 6;
+    const room = host.bottom - r.top - 6;
     // max-height is a CONTENT height on this content-box shell, so the
     // border and padding come off first. The list gets what is left after
     // the presets, the box and the hint: scrollHeight is the shell's content
@@ -3130,10 +3121,7 @@ export class CommitGraph extends LitElement {
    * the pointer, or up from it when the view has no room below, or — taller
    * than the view — capped and scrolling. Measured after it renders, on every
    * update while it is open (a re-render rewrites its style attribute);
-   * idempotent, so nothing moves twice. The menu may cover anything in the
-   * page (the details pane docked under the graph), but not the desktop's
-   * terminal dock, an overlay over the foot of the pane that publishes its
-   * height as --dock-reserve (as fitBranchesPopover reads it).
+   * idempotent, so nothing moves twice.
    */
   private fitCtxMenu(): void {
     const m = this.commitMenu ?? this.chipMenu;
@@ -3142,8 +3130,8 @@ export class CommitGraph extends LitElement {
       this.commitMenu ? ".gh-commit-menu" : ".gh-chip-menu",
     );
     if (!el) return;
-    const dock = parseFloat(getComputedStyle(this).getPropertyValue("--dock-reserve")) || 0;
-    const bottomReserve = dock > 0 ? Math.max(0, window.innerHeight - (this.getBoundingClientRect().bottom - dock)) : 0;
+    // Fixed menus use viewport coordinates. Exclude everything below the graph.
+    const bottomReserve = Math.max(0, window.innerHeight - this.getBoundingClientRect().bottom);
     fitMenu(el, ("at" in m && m.at) || atPoint(m.x, m.y), { bottomReserve });
   }
 

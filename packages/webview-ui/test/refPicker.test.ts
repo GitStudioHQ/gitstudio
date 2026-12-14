@@ -481,44 +481,40 @@ for (const width of [320, 360, 420, 600, 680, 720]) {
   });
 }
 
-/**
- * A host may overlay the bottom of the pane — the desktop's terminal dock is
- * an overlay footer that shrinks nothing above it — and says so with
- * `--dock-reserve`, which inherits into this shadow root. The picker measures
- * the room it really has: the shell ends above the reserve, the list gives
- * its height up first (down to its floor), and the tail is still reachable by
- * scrolling the shell. Without the reserve the shell ran the whole pane.
- */
 const DOCK_SCRIPT = `
+  const root = document.getElementById("root");
+  root.style.height = "350px";
+  // Even if a host still publishes its dock height, the graph already shrank.
+  root.style.setProperty("--dock-reserve", "350px");
+  await settle();
   const host = el.getBoundingClientRect();
-  document.getElementById("root").style.setProperty("--dock-reserve", "300px");
   $(TRIGGER).click();
   await settle();
   const pop = $(POP);
   const pr = pop.getBoundingClientRect();
-  const limit = host.bottom - 300;
+  const limit = host.bottom;
   notes.bottom = Math.round(pr.bottom); notes.limit = Math.round(limit); notes.hostBottom = Math.round(host.bottom);
-  expect(pr.bottom <= limit, "the shell ends above the dock's reserve (" + Math.round(pr.bottom) + " of " + Math.round(limit) + ")");
+  expect(pr.bottom <= limit, "the shell fits the graph (" + Math.round(pr.bottom) + " of " + Math.round(limit) + ")");
   const list = $(".gh-pop-list");
   expect(list.getBoundingClientRect().height >= 56, "the list keeps its floor");
   expect(list.scrollHeight > list.clientHeight, "…and scrolls for the rest");
   pop.scrollTop = pop.scrollHeight;
   await settle();
   const hint = $(".gh-branches-pop .gh-pop-hint").getBoundingClientRect();
-  expect(hint.bottom <= limit, "scrolled to its tail, the hint is above the reserve too (" + Math.round(hint.bottom) + ")");
-  // Without a reserve the same pane's shell reaches further down.
-  document.getElementById("root").style.removeProperty("--dock-reserve");
+  expect(hint.bottom <= limit, "scrolled to its tail, the hint fits too (" + Math.round(hint.bottom) + ")");
+  expect(pr.bottom > limit - 40, "the picker uses the available graph height");
   document.body.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, composed: true }));
   await settle();
-  $(TRIGGER).click();
+  el.showCommitMenu(sha(1), 300, 250, "commit 1", Array.from({ length: 20 }, (_, i) => ({
+    id: "item" + i, label: "Item " + i, icon: "git-commit",
+  })));
   await settle();
-  const free = $(POP).getBoundingClientRect();
-  expect(free.bottom > limit && free.bottom <= host.bottom, "with no reserve the shell uses the pane (" + Math.round(free.bottom) + ")");
+  const menu = $(".gh-commit-menu").getBoundingClientRect();
+  expect(menu.height > 250 && menu.bottom <= limit, "the fixed menu uses the graph height and clears the dock");
 `;
 
-test("the graph's picker clears a host's dock reserve", { skip: !CHROME && "no Chrome on this machine" }, async () => {
-  const css = `#root{height:560px;width:1100px;display:flex;flex-direction:column} gitstudio-graph{flex:1;min-height:0}`;
-  const v = await runInChrome(CHROME!, GRAPH, MOUNT_GRAPH + DOCK_SCRIPT, { css, width: 1100, height: 600 });
+test("graph popups use the resized graph above a tall dock", { skip: !CHROME && "no Chrome on this machine" }, async () => {
+  const v = await runInChrome(CHROME!, GRAPH, MOUNT_GRAPH + DOCK_SCRIPT, { css: CSS_GRAPH, width: 1100, height: 700 });
   assert.deepEqual(v.fails, [], v.fails.join("\n"));
 });
 
