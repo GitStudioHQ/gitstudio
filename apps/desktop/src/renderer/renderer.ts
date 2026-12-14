@@ -464,7 +464,7 @@ class App {
   private compareOpenPath?: string;
   /** The Monaco-backed surface mounted in the current view, disposed on route
    *  change so editors + models + their document.body theme observers don't leak. */
-  private activeMonacoView?: { dispose(): void };
+  private activeMonacoView?: { layout(): void; dispose(): void };
   private syncStatus?: SyncStatus;
   private renderSyncWidget?: (s: SyncStatus | undefined) => void;
   /** The top bar's two reads — the branch pill's and the sync state's — and
@@ -1394,8 +1394,7 @@ class App {
       },
       onViewResize: () => {
         // Keep the editor in sync with the divider during a drag.
-        const view = this.activeMonacoView;
-        if (view instanceof DiffPanel && !view.isDisposed) view.layout();
+        this.activeMonacoView?.layout();
       },
       onCloseDetails: () => this.closeGraphDiff(),
       // One dock per tab: its Output log is this repository's commands.

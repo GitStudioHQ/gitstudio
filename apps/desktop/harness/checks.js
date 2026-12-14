@@ -2680,9 +2680,9 @@
       const expanded = view.clientHeight;
       c.ok(Math.abs(view.getBoundingClientRect().bottom - dock.getBoundingClientRect().top) < 2,
         "the view ends at the resized dock");
-      const panes = [...view.querySelectorAll(".dc-lists, .diff-surface, .list-body, .monaco-editor")]
+      const panes = [...view.querySelectorAll(":scope > *, .dc-lists, .diff-surface, .list-body, .monaco-editor, gitstudio-graph")]
         .filter((pane) => pane.clientHeight > 0);
-      c.ok(panes.length > 0, "the view has a visible list or editor");
+      c.ok(panes.length > 0, "the center view has visible content");
       for (const pane of panes) {
         c.ok(pane.getBoundingClientRect().bottom <= dock.getBoundingClientRect().top + 1,
           `${pane.className} stays above the dock after resizing`);

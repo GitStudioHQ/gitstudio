@@ -209,9 +209,12 @@ const CASES = [
   ["run-detail-steps-visible", "actions~open9100"],
   ["row-meta-columns-align", "explore~type:git~key:Enter"],
   ["the-dock-fits-its-host", "changes~click:.dock-chevron", { height: 820 }],
-  ["the-view-resizes-with-the-dock", "changes~click:.dock-chevron"],
-  ["the-view-resizes-with-the-dock", "branches~click:.dock-chevron"],
-  ["the-view-resizes-with-the-dock", "changes~text:app.css~click:.dock-chevron"],
+  ...[
+    "dashboard", "repositories", "changes", "changes~text:app.css", "graph", "branches",
+    "compare", "rebase", "code", "code~text:README.md", "assistant~click:.topbar-assistant", "notifications",
+    "mywork", "prs", "issues", "actions", "releases", "explore~type:git~key:Enter", "projects", "orgs",
+    "gists", "settings",
+  ].map((scene) => ["the-view-resizes-with-the-dock", scene + "~click:.dock-chevron"]),
   ["changing-the-theme-keeps-what-you-typed", "settings"],
   // Settings ▸ Appearance ▸ Dark style: Graphite (default) or Neon, for the
   // window and the Dock; and a window opened on Neon is Neon throughout.
