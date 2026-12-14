@@ -2630,12 +2630,7 @@
       c.eq(JSON.stringify(dock?.payload), JSON.stringify({ variant: "dark", style: "neon" }), "the Dock was told Neon at launch");
     },
 
-    // The dock is an overlay footer: it does not shrink the scrollers above it,
-    // so long views add `--dock-reserve` to their bottom padding to clear it.
-    // Every path that changes the dock's height must republish that value —
-    // collapse, the keyboard resizer, setHeight, reclamp all did, and the
-    // POINTER DRAG did not, so dragging the dock taller put the end of every
-    // long list back underneath it.
+    // Resizing changes the view height and the viewport offset used by graph menus.
     "the-dock-reserve-tracks-the-dock": async (f) => {
       const c = check(f);
       const host = $(".main-stack");
@@ -2658,6 +2653,24 @@
       window.dispatchEvent(new PointerEvent("pointerup", { ...opts, clientY: at.top - 120 }));
       await settle(250);
 
+      const view = host.querySelector(".view-host");
+      const dock = host.querySelector(".dock-mount");
+      const expanded = view.clientHeight;
+      c.ok(Math.abs(view.getBoundingClientRect().bottom - dock.getBoundingClientRect().top) < 2,
+        "the view ends at the resized dock");
+      const panes = [...view.querySelectorAll(".dc-lists, .diff-surface, .list-body, .monaco-editor")]
+        .filter((pane) => pane.clientHeight > 0);
+      c.ok(panes.length > 0, "the view has a visible list or editor");
+      for (const pane of panes) {
+        c.ok(pane.getBoundingClientRect().bottom <= dock.getBoundingClientRect().top + 1,
+          `${pane.className} stays above the dock after resizing`);
+      }
+      dock.querySelector(".dock-chevron").click();
+      await settle(250);
+      c.ok(view.clientHeight > expanded, "collapsing restores the view height");
+      dock.querySelector(".dock-chevron").click();
+      await settle(250);
+      c.eq(view.clientHeight, expanded, "reopening restores the split");
       const after = read();
       const h = parseFloat(getComputedStyle(body).height) || 0;
       c.ok(
@@ -8290,16 +8303,6 @@
       }
     },
 
-    /**
-     * Every long scroller clears the dock.
-     *
-     * The dock's body FLOATS in `.dock-overlay` — absolute, bottom: 0 — so
-     * opening it never reflows the view above, which means it COVERS the bottom
-     * of whatever is behind it. `--dock-reserve` exists for exactly that, and
-     * three scrollers already added it; `.det-scroll` did not, so with the dock
-     * open the last screenful of EVERY detail page — issues, pull requests,
-     * releases, commits, the log — could not be brought into view at all.
-     */
     "a-detail-page-clears-the-dock": async (f) => {
       const c = check(f);
       const mount = $(".dock-mount");
@@ -8308,16 +8311,12 @@
       if (!mount || !sc) return;
       c.eq(getComputedStyle(sc).paddingBottom, "0px", "collapsed, it reserves nothing");
 
-      // The dock publishes its height on its host; simulate it being open.
-      const host = mount.parentElement;
-      host.style.setProperty("--dock-reserve", "240px");
+      const before = sc.clientHeight;
+      $(".dock-chevron").click();
       await settle(250);
-      c.eq(
-        getComputedStyle(sc).paddingBottom,
-        "240px",
-        "open, the page reserves room so its last screenful can be scrolled clear",
-      );
-      host.style.removeProperty("--dock-reserve");
+      c.ok(sc.clientHeight < before, "opening the dock shrinks the detail scroller");
+      c.ok(sc.getBoundingClientRect().bottom <= mount.getBoundingClientRect().top + 1,
+        "the detail scroller ends above the dock");
     },
 
     /**
@@ -15288,12 +15287,6 @@
       );
     },
 
-    // An open dock OVERLAYS the view area and publishes its height as
-    // `--dock-reserve`. Two surfaces ignored it: the Rebase footer, which is
-    // `position: sticky; bottom: 0`, and the Assistant's composer. The Start
-    // button, the rebase preview, the composer and every quick action sat
-    // behind an open terminal, with no scroll that reached them and no dock
-    // size that revealed them.
     "an-open-dock-does-not-bury-a-footer": async (f) => {
       const c = check(f);
       const chev = $(".dock-chevron");

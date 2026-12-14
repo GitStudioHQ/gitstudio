@@ -2765,7 +2765,7 @@ button.peek-row:hover .peek-row-chev, button.peek-row:focus-visible .peek-row-ch
    keep theirs. */
 .code-view:focus { outline: none; }
 
-.code-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 12px max(16px, calc((100% - var(--measure-code)) / 2)) calc(28px + var(--dock-reserve, 0px)); }
+.code-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 12px max(16px, calc((100% - var(--measure-code)) / 2)) 28px; }
 
 /* The GitHub-style "latest commit" bar that crowns the repo-root listing. */
 .code-latest-slot:empty { display: none; }
@@ -2963,21 +2963,13 @@ button.peek-row:hover .peek-row-chev, button.peek-row:focus-visible .peek-row-ch
 .code-file-crumbs .code-crumb.is-current {
   font-family: var(--vscode-editor-font-family, ui-monospace, monospace);
 }
-/* Monaco fills this and paints its own scrollbar, so the reserve goes on the
-   surface itself — the dock overlays the bottom of the view and does not
-   reflow it, which left the last lines of every file behind an open terminal. */
 .code-file-surface {
   flex: 1 1 auto;
   min-height: 0;
   position: relative;
-  padding-bottom: var(--dock-reserve, 0px);
   display: flex;
   flex-direction: column;
 }
-/* Monaco sizes itself to its container, so the container has to have a size.
-   A column flex child fills the surface's CONTENT box, which is what keeps the
-   dock reserve above working: `position: absolute; inset: 0` would cover the
-   padding and put the last lines of the file back behind the terminal. */
 .code-file-surface > .code-file-editor {
   flex: 1 1 auto;
   min-height: 0;
@@ -4279,12 +4271,8 @@ body.resizing-h .cmp-diffpane .monaco-editor { pointer-events: none; }
   flex: 1 1 auto;
   min-height: 0;
   overflow-y: auto;
-  /* The terminal dock is an overlay footer — it does not shrink this scroller.
-     So with the dock open the last card sat behind it with nowhere left to
-     scroll, and Settings' final section was simply unreachable. The dock
-     publishes its height as --dock-reserve (bottomDock.publishReserve). */
   padding: 20px max(22px, calc((100% - var(--measure-settings)) / 2))
-    calc(40px + var(--dock-reserve, 0px));
+    40px;
   display: flex;
   flex-direction: column;
   gap: 16px;
@@ -4582,11 +4570,7 @@ body.resizing-h .cmp-diffpane .monaco-editor { pointer-events: none; }
 /* The detail pane is already width-constrained by the master/detail split; the
    prose body (.gh-body-md) caps itself at --measure-read, so the pane just needs
    comfortable padding (percentage-centering here resolves against the WRONG box). */
-/* NOT the drawer, which is fixed and already sits above the dock — see
-   `.gh-drawer-body`. Every other user of this class is a scrolling detail pane
-   whose last rows sat behind the dock. */
 .gh-detail { flex: 1 1 auto; min-width: 0; overflow-y: auto; padding: 18px 22px; }
-.gh-detail:not(.gh-drawer-body) { padding-bottom: calc(18px + var(--dock-reserve, 0px)); }
 
 /* ── Issue peek drawer (Projects board → read an issue without leaving) ──────── */
 .gh-drawer-scrim {
@@ -6380,15 +6364,11 @@ select.gh-dispatch-input { padding-right: 6px; height: 30px; }
 }
 .gh-col-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .gh-col-head .gh-pill { margin: 0 0 0 auto; align-self: center; }
-/* Clears the dock. `.dock-overlay` is absolute, opaque and does not reflow the
-   view above it — `--dock-reserve` is how a long scroller makes room. A project
-   board's columns scroll on their own and did not, so the last cards of every
-   column sat behind an open terminal. */
 .gh-col-body {
   flex: 1 1 auto;
   min-height: 0;
   overflow-y: auto;
-  padding: 8px 8px calc(8px + var(--dock-reserve, 0px));
+  padding: 8px;
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -6634,13 +6614,7 @@ body.resizing-v { cursor: row-resize; user-select: none; }
 
 /* ── Reusable collapsible bottom dock (BottomDock) ─────────────────────────── */
 .dock-mount {
-  /* Reserve ONLY the bar height in the layout — the whole panel floats in
-     .dock-overlay, so opening it never reflows the view above. */
-  --dock-bar-h: 23px;
-  flex: 0 0 var(--dock-bar-h);
-  height: var(--dock-bar-h);
-  position: relative;
-  min-height: 0;
+  flex: 0 0 auto;
 }
 /* Top resizer — drag the dock's top edge to resize the body height. */
 .dock-resizer {
@@ -6661,15 +6635,9 @@ body.resizing-v { cursor: row-resize; user-select: none; }
 body.resizing-v .dock-resizer-grip { background: var(--gs-accent); height: 2px; }
 .dock-mount.collapsed .dock-resizer { display: none; }
 
-/* The whole panel floats anchored to the window bottom; children stack
-   resizer · BAR · body, so when open the bar sits ON TOP of the body and the
-   body fills beneath it down to the bottom. Collapsed, only the bar shows and
-   it sits exactly in the reserved bar slot at the base. */
+/* Keep the bar and visible body in flow so the view gets the remaining height. */
 .dock-overlay {
-  position: absolute;
-  bottom: 0;
-  left: 0;
-  right: 0;
+  position: relative;
   z-index: 30;
   display: flex;
   flex-direction: column;
@@ -8858,10 +8826,7 @@ body.vscode-light .gh-label-chip {
 
 .assistant-composer {
   border-top: 1px solid var(--app-border);
-  /* The dock overlays the bottom of the view — see `.rb-foot` above. Without
-     this the composer, its Send button and every quick action sat behind an
-     open terminal, which is the one control the Assistant cannot do without. */
-  padding: 12px max(18px, calc((100% - var(--assistant-measure)) / 2)) calc(10px + var(--dock-reserve, 0px));
+  padding: 12px max(18px, calc((100% - var(--assistant-measure)) / 2)) 10px;
   background: var(--app-panel);
   display: flex; flex-direction: column; gap: 9px;
 }
@@ -9398,16 +9363,10 @@ body.vscode-light .gh-label-chip {
 .rb-banner.warn { background: color-mix(in srgb, var(--status-warn) 16%, transparent); border: 1px solid color-mix(in srgb, var(--status-warn) 40%, transparent); }
 .rb-banner.error { background: color-mix(in srgb, var(--gs-danger) 15%, transparent); border: 1px solid color-mix(in srgb, var(--gs-danger) 40%, transparent); }
 
-/* Sticky to the bottom of the VIEW, which is not the bottom of the window when
-   the dock is open — it overlays the view area and publishes its height as
-   `--dock-reserve`. At `bottom: 0` this footer sat underneath it: the Rebase
-   view's Start button, its preview line and the "move stacked branches" toggle
-   were all behind an open terminal, with no scroll that could reach them and no
-   dock size that would reveal them. Same for the Assistant's composer below. */
 .rb-foot {
   display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
   padding: 12px 18px; margin-top: auto;
-  position: sticky; bottom: var(--dock-reserve, 0px); background: var(--app-bg);
+  position: sticky; bottom: 0; background: var(--app-bg);
   border-top: 1px solid var(--app-border);
 }
 .rb-preview { color: var(--app-muted); font-size: 11.5px; }
@@ -10432,8 +10391,7 @@ body.vscode-light .rb-row.is-selected:hover { background: color-mix(in srgb, var
   flex: 1 1 auto;
   min-height: 0;
   overflow-y: auto;
-  /* …and the same reserve every long scroller needs; see .settings-scroll. */
-  padding: var(--sp-1) var(--sp-4) calc(var(--sp-5) + var(--dock-reserve, 0px));
+  padding: var(--sp-1) var(--sp-4) var(--sp-5);
 }
 .sec-row {
   display: flex;
@@ -10699,17 +10657,10 @@ body.vscode-light .rb-row.is-selected:hover { background: color-mix(in srgb, var
   flex-wrap: wrap;
   row-gap: var(--sp-2);
 }
-/* Reserve room for the dock. Its body FLOATS in `.dock-overlay` (absolute,
-   bottom: 0) so opening it never reflows the view above — which means it COVERS
-   the bottom of whatever is behind it. `.code-scroll` and two other scrollers
-   already add `--dock-reserve` for exactly this; every detail page — issues,
-   pull requests, releases, commits, the log — did not, so with the dock open
-   the last screenful of any of them could not be brought into view at all. */
 .det-scroll {
   flex: 1 1 auto;
   min-height: 0;
   overflow-y: auto;
-  padding-bottom: var(--dock-reserve, 0px);
 }
 .det-body {
   display: flex;
@@ -11667,7 +11618,7 @@ body.vscode-light .log-pane {
 /* The Inbox list carries the same inset as every .sec-list, so its time column
    ends where the Issues list's does — it sat 8px further right on .list-body's
    8px padding. */
-.list-body.notif-body { padding: var(--sp-1) var(--sp-4) calc(var(--sp-5) + var(--dock-reserve, 0px)); }
+.list-body.notif-body { padding: var(--sp-1) var(--sp-4) var(--sp-5); }
 .notif-line { position: relative; }
 .notif-line .row-actions {
   position: absolute;

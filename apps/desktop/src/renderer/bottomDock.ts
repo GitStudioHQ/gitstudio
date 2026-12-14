@@ -1,21 +1,5 @@
-// A reusable collapsible bottom panel, VS-Code-panel style. Collapsed, only a
-// tiny status-bar-like tab BAR sits at the very bottom. Expanded, the whole panel
-// floats UP and ON TOP of the view content (never reflowing it): the bar rises to
-// sit above the body (tabs-on-top), and the body fills beneath it down to the
-// window bottom. Closing drops the bar back down to the base.
-//
-// The terminal dock is the first consumer, but the component is deliberately
-// content-agnostic: a caller fills `tabsEl` (the footer's left side) + `actionsEl`
-// (the footer's right side, before the chevron) and mounts whatever it likes into
-// `bodyEl`. Any screen that wants a draggable, collapsible bottom split can reuse
-// it.
-//
-// Layout contract: the host must be a `display:flex; flex-direction:column`
-// container whose other child(ren) carry `flex: 1` and `min-height: 0`. Only the
-// footer sits in the flex flow (the dock-mount stays footer-height always); when
-// expanded, the resizer + body float in an absolutely-positioned overlay ABOVE
-// the footer (anchored to the position:relative dock-mount), ON TOP of the
-// content — so opening the dock never shrinks the view above it.
+// The dock takes its natural height in a column flex host. The sibling view
+// needs flex: 1 and min-height: 0 so it can shrink as the body grows.
 
 import { el, glyph, wireResizerKeys } from "./ui";
 import * as l10n from "@vscode/l10n";
@@ -111,11 +95,6 @@ export class BottomDock {
       if (this.collapsed && !target.closest("button, .term-tab")) this.toggle();
     });
 
-    // The whole panel floats in an overlay anchored to the window bottom, so
-    // opening it never reflows the content above (the dock-mount always reserves
-    // just the bar height). Order top→bottom: resizer · BAR · body. When open the
-    // bar sits ON TOP of the body (VS-Code-panel style); when collapsed only the
-    // bar remains, dropped to the base.
     this.panel = el("div", "dock-overlay");
     this.panel.append(this.resizer, footer, this.bodyEl);
 
@@ -144,16 +123,7 @@ export class BottomDock {
     return this.collapsed;
   }
 
-  /**
-   * Publish how much vertical space the dock is taking, as `--dock-reserve` on
-   * its host.
-   *
-   * The dock is an overlay footer: it does not shrink the scrollers above it,
-   * so with it open the last card of a long page sat behind it with nowhere
-   * left to scroll — Settings' final section was simply unreachable. Long
-   * scrollers add this to their bottom padding, so the end of the content
-   * always clears the dock.
-   */
+  /** Graph popovers use the body height to constrain viewport-relative menus. */
   private publishReserve(): void {
     const host = this.root.parentElement ?? this.root;
     host.style.setProperty(
@@ -242,11 +212,6 @@ export class BottomDock {
       const h = Math.max(min, Math.min(max, startH + (startY - ev.clientY)));
       this.heightPx = h;
       this.bodyEl.style.height = `${h}px`;
-      // The DRAG path was the one place the reserve was not republished — the
-      // keyboard resizer, collapse, setHeight and reclamp all did. So dragging
-      // the dock taller left `--dock-reserve` at its old value and put the end
-      // of every long list back behind the dock, which is the whole thing the
-      // reserve exists to prevent.
       this.publishReserve();
       this.opts.onResize?.();
     };
