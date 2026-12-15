@@ -3206,6 +3206,7 @@
  "{0} is not a commit in this repository.": "{0} bu depoda bir işleme değil.",
  "{0} is not in an open Git repository, so it has no HEAD version.": "{0} açık bir Git deposunda değil, bu nedenle bir HEAD sürümü yok.",
  "{0} is open in another tab of this window, so it can't be removed — its folder would be deleted from under that tab. Close that tab first.": "{0}, bu pencerenin başka bir sekmesinde açık, bu nedenle kaldırılamaz — klasörü o sekmenin altından silinmiş olur. Önce o sekmeyi kapatın.",
+ "{0} is outside this window's workspace folders, so the Explorer can't show it.": "{0} bu pencerenin çalışma alanı klasörlerinin dışında olduğundan Gezgin onu gösteremez.",
  "{0} is still conflicted — there is nothing to undo.": "{0} hâlâ çakışmalı — geri alınacak bir şey yok.",
  "{0} is still conflicted. Resolve {1} before {2}.": "{0} hâlâ çakışmalı. {2} önce {1}'i çözün.",
  "{0} is still in progress, with {1} still conflicted. ": "{0} hâlâ sürüyor, {1} hâlâ çakışmalı. ",

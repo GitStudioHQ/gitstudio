@@ -3206,6 +3206,7 @@
  "{0} is not a commit in this repository.": "{0} ist kein Commit in diesem Repository.",
  "{0} is not in an open Git repository, so it has no HEAD version.": "{0} befindet sich nicht in einem geöffneten Git-Repository, daher hat es keine HEAD-Version.",
  "{0} is open in another tab of this window, so it can't be removed — its folder would be deleted from under that tab. Close that tab first.": "{0} ist in einem anderen Tab dieses Fensters geöffnet, daher kann es nicht entfernt werden — sein Ordner würde unter diesem Tab gelöscht. Zuerst diesen Tab schließen.",
+ "{0} is outside this window's workspace folders, so the Explorer can't show it.": "{0} liegt außerhalb der Arbeitsbereichsordner dieses Fensters, daher kann der Explorer es nicht anzeigen.",
  "{0} is still conflicted — there is nothing to undo.": "{0} hat noch einen Konflikt — es gibt nichts rückgängig zu machen.",
  "{0} is still conflicted. Resolve {1} before {2}.": "{0} hat noch einen Konflikt. {1} vor {2} lösen.",
  "{0} is still in progress, with {1} still conflicted. ": "{0} läuft noch, wobei {1} noch im Konflikt ist. ",

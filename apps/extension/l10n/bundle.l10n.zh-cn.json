@@ -3206,6 +3206,7 @@
  "{0} is not a commit in this repository.": "{0} 不是此仓库中的提交。",
  "{0} is not in an open Git repository, so it has no HEAD version.": "{0} 不在已打开的 Git 仓库中，因此没有 HEAD 版本。",
  "{0} is open in another tab of this window, so it can't be removed — its folder would be deleted from under that tab. Close that tab first.": "{0} 在此窗口的另一个标签页中打开，因此无法移除 — 它的文件夹会从该标签页下被删除。请先关闭该标签页。",
+ "{0} is outside this window's workspace folders, so the Explorer can't show it.": "{0} 不在此窗口的工作区文件夹中，因此资源管理器无法显示它。",
  "{0} is still conflicted — there is nothing to undo.": "{0} 仍有冲突 — 没有可撤销的内容。",
  "{0} is still conflicted. Resolve {1} before {2}.": "{0} 仍有冲突。请先解决{1}，再{2}。",
  "{0} is still in progress, with {1} still conflicted. ": "{0} 仍在进行中，{1} 仍有冲突。 ",

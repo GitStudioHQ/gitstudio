@@ -854,6 +854,39 @@ test("a file's menu refuses a path that is not one inside the repository, whatev
   assert.deepEqual(kit.said.filter((s) => s.kind !== "status"), [], "and nothing to say about a path that was never in it");
 });
 
+test("a Remote or web window offers no OS reveal, and an Explorer reveal it cannot do is said (#172)", async () => {
+  for (const kind of [{ remoteName: "ssh-remote", uiKind: 1 }, { remoteName: undefined, uiKind: 2 }]) {
+    kit.windowKind.remoteName = kind.remoteName;
+    kit.windowKind.uiKind = kind.uiKind;
+    try {
+      const { entry } = history();
+      const g = track(open(entry));
+      const init = await g.nth("graphInit", 1);
+      assert.ok(init.fileActions, "the host says what it can do");
+      assert.ok(!init.fileActions.includes("revealInOS"), "no local file manager to reveal in");
+      assert.ok(init.fileActions.includes("reveal") && init.fileActions.includes("copyPath"));
+      // Outside the workspace folders the Explorer has no row, and the OS
+      // fallback would silently do nothing for a remote file: say so instead.
+      kit.ran.length = 0;
+      g.w.send({ type: "fileAction", action: "reveal", path: "one.txt", dir: false });
+      const note = await kit.until(() => kit.said.find((s) => s.text.includes("outside this window's workspace folders")), "said");
+      assert.equal(note.kind, "info");
+      assert.deepEqual(kit.ran.filter((c) => c.command === "revealFileInOS"), []);
+      kit.said.length = 0;
+    } finally {
+      kit.windowKind.remoteName = undefined;
+      kit.windowKind.uiKind = 1;
+    }
+  }
+});
+
+test("a local window's host offers every file action, the OS reveal included (#172)", async () => {
+  const { entry } = history();
+  const g = track(open(entry));
+  const init = await g.nth("graphInit", 1);
+  assert.deepEqual([...init.fileActions].sort(), ["copyPath", "copyRelativePath", "history", "openFile", "reveal", "revealInOS"]);
+});
+
 test("Reveal is the Explorer view's for a file in the workspace, the OS's file manager otherwise; Open File and Show File History act on the file", async () => {
   const { r, entry } = history();
   const g = track(open(entry));

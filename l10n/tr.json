@@ -5917,6 +5917,7 @@
  "{0} is not the stash it was — the list changed underneath.": "{0} artık eski zula değil — liste altından değişti.",
  "{0} is not the stash it was — the list changed underneath. Refreshed instead.": "{0} artık eski zula değil — liste altından değişti. Bunun yerine yenilendi.",
  "{0} is open in another tab of this window, so it can't be removed — its folder would be deleted from under that tab. Close that tab first.": "{0}, bu pencerenin başka bir sekmesinde açık, bu nedenle kaldırılamaz — klasörü o sekmenin altından silinmiş olur. Önce o sekmeyi kapatın.",
+ "{0} is outside this window's workspace folders, so the Explorer can't show it.": "{0} bu pencerenin çalışma alanı klasörlerinin dışında olduğundan Gezgin onu gösteremez.",
  "{0} is paused — open Changes to continue or abort": "{0} duraklatıldı — sürdürmek veya iptal etmek için Değişiklikler'i açın",
  "{0} is published and tracked, but {1} couldn't be deleted{2}.": "{0} yayınlandı ve izleniyor, ama {1} silinemedi{2}.",
  "{0} is running": "{0} çalışıyor",

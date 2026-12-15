@@ -5917,6 +5917,7 @@
  "{0} is not the stash it was — the list changed underneath.": "{0} は以前のスタッシュとは異なります — 一覧が裏で変化しました。",
  "{0} is not the stash it was — the list changed underneath. Refreshed instead.": "{0} は以前のスタッシュとは異なります — 一覧が裏で変化しました。代わりに更新しました。",
  "{0} is open in another tab of this window, so it can't be removed — its folder would be deleted from under that tab. Close that tab first.": "{0} はこのウィンドウの別のタブで開かれているため削除できません — そのフォルダーがタブの下から削除されてしまいます。先にそのタブを閉じてください。",
+ "{0} is outside this window's workspace folders, so the Explorer can't show it.": "{0} はこのウィンドウのワークスペース フォルダーの外にあるため、エクスプローラーで表示できません。",
  "{0} is paused — open Changes to continue or abort": "{0} は一時停止中です — 変更を開いて続行または中止してください",
  "{0} is published and tracked, but {1} couldn't be deleted{2}.": "{0} は公開され追跡されていますが、{1} を削除できませんでした{2}。",
  "{0} is running": "{0} が実行中です",

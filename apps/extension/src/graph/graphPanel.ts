@@ -99,6 +99,22 @@ const REFRESH_DEBOUNCE_MS = 300;
  * `git log --all`, lays it out with the engine, decorates rows with ref chips,
  * pages on scroll, and rebuilds (debounced) when the active repo changes.
  */
+/**
+ * Whether files in this window are on the machine running VS Code's UI, so the
+ * OS file manager (revealFileInOS) can show them. In a Remote-SSH, WSL or
+ * container window the extension and the files are on the remote side, and VS
+ * Code for the Web has no file manager at all.
+ */
+function hasLocalFileManager(): boolean {
+  return !vscode.env.remoteName && vscode.env.uiKind !== vscode.UIKind?.Web;
+}
+
+/** The changed-file menu's actions (#172) this window can carry out. */
+function fileActionsHere(): FileActionId[] {
+  const all: FileActionId[] = ["openFile", "reveal", "revealInOS", "copyPath", "copyRelativePath", "history"];
+  return hasLocalFileManager() ? all : all.filter((a) => a !== "revealInOS");
+}
+
 export class CommitGraphPanel {
   private static current: CommitGraphPanel | undefined;
   private static currentPanel: vscode.WebviewPanel | undefined;
@@ -479,7 +495,7 @@ export class CommitGraphPanel {
    */
   private postInit(init: Omit<GraphInitMessage, "type" | "refList">, list: GraphRefEntry[]): void {
     const refList = this.refListCourier.take(list);
-    this.post({ type: "graphInit", ...init, ...(refList ? { refList } : {}) });
+    this.post({ type: "graphInit", ...init, ...(refList ? { refList } : {}), fileActions: fileActionsHere() });
   }
 
   /** Best-effort: resolve real author photos and push them to the webview to
@@ -1654,7 +1670,9 @@ export class CommitGraphPanel {
   private workingTreeUri(path: string): vscode.Uri | undefined {
     const active = this.repos.getActive();
     if (!active || !path) return undefined;
-    if (/^[\\/]|^[A-Za-z]:/.test(path) || path.split(/[\\/]/).includes("..")) return undefined;
+    // Absolute ("/x", "\\x", "C:\\x", "C:/x", a bare "C:") or climbing ("..").
+    // Not any colon: "a:notes.md" is a fine file name off Windows.
+    if (/^[\\/]|^[A-Za-z]:([\\/]|$)/.test(path) || path.split(/[\\/]/).includes("..")) return undefined;
     const root = vscode.Uri.file(active.root);
     const uri = vscode.Uri.joinPath(root, path);
     if (uri.path !== root.path && !uri.path.startsWith(root.path.replace(/\/+$/, "") + "/")) return undefined;
@@ -1699,6 +1717,14 @@ export class CommitGraphPanel {
         case "revealInOS": {
           if (!(await this.inWorkingTree(uri, path))) return;
           const explorer = action === "reveal" && vscode.workspace.getWorkspaceFolder(uri) !== undefined;
+          if (!explorer && !hasLocalFileManager()) {
+            // Remote / web: the OS reveal acts only on this machine's files,
+            // and silently does nothing for a remote one — say why instead.
+            void vscode.window.showInformationMessage(
+              notice(l10n.t("{0} is outside this window's workspace folders, so the Explorer can't show it.", path)),
+            );
+            return;
+          }
           await vscode.commands.executeCommand(explorer ? "revealInExplorer" : "revealFileInOS", uri);
           return;
         }

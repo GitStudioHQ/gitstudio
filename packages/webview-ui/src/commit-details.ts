@@ -1993,16 +1993,36 @@ export class CommitDetails extends LitElement {
     this.closeFileMenu();
   };
 
-  /** Close the file menu; `refocus` hands the keyboard back to its row. */
+  /**
+   * Close the file menu; `refocus` hands the keyboard back to its row. A menu
+   * that closes on its own (another commit arrived, its row left the list)
+   * while it had the keyboard hands it back too — to its row if still drawn,
+   * else to its list's Tab stop — rather than dropping it on the page.
+   */
   private closeFileMenu(refocus = false): void {
     document.removeEventListener("pointerdown", this.onDocPointerDown, true);
     this.stopFileMenuLeave?.();
     this.stopFileMenuLeave = undefined;
     const m = this.fileMenu;
     if (!m) return;
+    const active = this.shadowRoot?.activeElement ?? null;
+    const hadKeyboard = !!active && !!this.renderRoot.querySelector(".fmenu")?.contains(active);
     this.fileMenu = null;
     this.requestUpdate();
-    if (refocus) this.rowFor(m.group, m.key)?.focus({ preventScroll: true });
+    if (refocus) {
+      this.rowFor(m.group, m.key)?.focus({ preventScroll: true });
+    } else if (hadKeyboard) {
+      void this.updateComplete.then(() => {
+        const list = [...this.renderRoot.querySelectorAll<HTMLElement>(".ftree")].find(
+          (l) => (l.dataset.group ?? "files") === m.group,
+        );
+        const target =
+          this.rowFor(m.group, m.key) ??
+          list?.querySelector<HTMLElement>('[role="treeitem"][tabindex="0"]') ??
+          this.renderRoot.querySelector<HTMLElement>('.ftree [role="treeitem"][tabindex="0"]');
+        target?.focus({ preventScroll: true });
+      });
+    }
   }
 
   /** A list's row by its key, while it is drawn. */
@@ -2023,6 +2043,17 @@ export class CommitDetails extends LitElement {
     if (!this.rowFor(m.group, m.key)) {
       this.closeFileMenu();
       return;
+    }
+    // The working tree refreshed under the menu: its file is read again, so
+    // the items and Open Changes follow what the row says now. A file whose
+    // status changed (modified → deleted) is a different question: close.
+    if (m.file) {
+      const fresh = this.groupFiles.get(m.group)?.find((f) => f.path === m.path);
+      if (!fresh || fresh.status !== m.file.status || fresh.oldPath !== m.file.oldPath) {
+        this.closeFileMenu();
+        return;
+      }
+      m.file = fresh;
     }
     if (m.placed) return;
     const menu = this.renderRoot.querySelector<HTMLElement>(".fmenu");

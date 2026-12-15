@@ -3206,6 +3206,7 @@
  "{0} is not a commit in this repository.": "{0} — не коммит в этом репозитории.",
  "{0} is not in an open Git repository, so it has no HEAD version.": "{0} не в открытом Git-репозитории, поэтому у него нет версии HEAD.",
  "{0} is open in another tab of this window, so it can't be removed — its folder would be deleted from under that tab. Close that tab first.": "{0} открыт в другой вкладке этого окна, поэтому его нельзя удалить — его папка была бы удалена из-под той вкладки. Сначала закройте эту вкладку.",
+ "{0} is outside this window's workspace folders, so the Explorer can't show it.": "{0} находится вне папок рабочей области этого окна, поэтому проводник не может его показать.",
  "{0} is still conflicted — there is nothing to undo.": "{0} всё ещё конфликтует — нечего отменять.",
  "{0} is still conflicted. Resolve {1} before {2}.": "{0} всё ещё конфликтует. Разрешите {1} перед {2}.",
  "{0} is still in progress, with {1} still conflicted. ": "{0} всё ещё выполняется, с {1}, которые всё ещё конфликтуют. ",

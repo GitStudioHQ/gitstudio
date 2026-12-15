@@ -5917,6 +5917,7 @@
  "{0} is not the stash it was — the list changed underneath.": "{0} ya no es el stash que era — la lista cambió por debajo.",
  "{0} is not the stash it was — the list changed underneath. Refreshed instead.": "{0} ya no es el stash que era — la lista cambió por debajo. Se actualizó en su lugar.",
  "{0} is open in another tab of this window, so it can't be removed — its folder would be deleted from under that tab. Close that tab first.": "{0} está abierto en otra pestaña de esta ventana, así que no se puede quitar — su carpeta se eliminaría debajo de esa pestaña. Cierra esa pestaña primero.",
+ "{0} is outside this window's workspace folders, so the Explorer can't show it.": "{0} está fuera de las carpetas del área de trabajo de esta ventana, así que el Explorador no puede mostrarlo.",
  "{0} is paused — open Changes to continue or abort": "{0} está en pausa — abre Cambios para continuar o abortar",
  "{0} is published and tracked, but {1} couldn't be deleted{2}.": "{0} está publicada y rastreada, pero {1} no se pudo eliminar{2}.",
  "{0} is running": "{0} se está ejecutando",

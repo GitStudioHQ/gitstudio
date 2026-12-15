@@ -3206,6 +3206,7 @@
  "{0} is not a commit in this repository.": "{0} není commit v tomto repozitáři.",
  "{0} is not in an open Git repository, so it has no HEAD version.": "{0} není v otevřeném Git repozitáři, takže nemá verzi HEAD.",
  "{0} is open in another tab of this window, so it can't be removed — its folder would be deleted from under that tab. Close that tab first.": "{0} je otevřené v jiné záložce tohoto okna, takže to nelze odstranit — jeho složka by zmizela té záložce pod rukama. Nejdřív tu záložku zavřete.",
+ "{0} is outside this window's workspace folders, so the Explorer can't show it.": "{0} je mimo složky pracovního prostoru tohoto okna, takže ho Průzkumník nemůže zobrazit.",
  "{0} is still conflicted — there is nothing to undo.": "{0} je stále v konfliktu — není co vracet zpět.",
  "{0} is still conflicted. Resolve {1} before {2}.": "{0} je stále v konfliktu. Vyřešte {1} před {2}.",
  "{0} is still in progress, with {1} still conflicted. ": "{0} stále probíhá, a {1} je stále v konfliktu. ",

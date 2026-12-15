@@ -5917,6 +5917,7 @@
  "{0} is not the stash it was — the list changed underneath.": "{0} 已不是原来的那个贮藏 — 列表已在背后发生变化。",
  "{0} is not the stash it was — the list changed underneath. Refreshed instead.": "{0} 已不是原来的那个贮藏 — 列表已在背后发生变化。已改为刷新。",
  "{0} is open in another tab of this window, so it can't be removed — its folder would be deleted from under that tab. Close that tab first.": "{0} 在此窗口的另一个标签页中打开，因此无法移除 — 它的文件夹会从该标签页下被删除。请先关闭该标签页。",
+ "{0} is outside this window's workspace folders, so the Explorer can't show it.": "{0} 不在此窗口的工作区文件夹中，因此资源管理器无法显示它。",
  "{0} is paused — open Changes to continue or abort": "{0} 已暂停 — 打开“更改”以继续或中止",
  "{0} is published and tracked, but {1} couldn't be deleted{2}.": "{0} 已发布并被跟踪，但无法删除 {1}{2}。",
  "{0} is running": "{0} 正在运行",

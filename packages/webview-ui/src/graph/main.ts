@@ -370,6 +370,7 @@ function handle(
 ): void {
   switch (message?.type) {
     case "graphInit": {
+      if (message.fileActions) details.fileActions = [...message.fileActions];
       graph.head = message.head;
       graph.rows = message.rows;
       graph.totalColumns = message.totalColumns;

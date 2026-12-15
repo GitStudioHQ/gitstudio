@@ -5917,6 +5917,7 @@
  "{0} is not the stash it was — the list changed underneath.": "{0} уже не тот тайник, что был, — список изменился в процессе.",
  "{0} is not the stash it was — the list changed underneath. Refreshed instead.": "{0} уже не тот тайник, что был, — список изменился в процессе. Обновлено вместо этого.",
  "{0} is open in another tab of this window, so it can't be removed — its folder would be deleted from under that tab. Close that tab first.": "{0} открыт в другой вкладке этого окна, поэтому его нельзя удалить — его папка была бы удалена из-под той вкладки. Сначала закройте эту вкладку.",
+ "{0} is outside this window's workspace folders, so the Explorer can't show it.": "{0} находится вне папок рабочей области этого окна, поэтому проводник не может его показать.",
  "{0} is paused — open Changes to continue or abort": "{0} приостановлен — откройте «Изменения», чтобы продолжить или прервать",
  "{0} is published and tracked, but {1} couldn't be deleted{2}.": "{0} опубликована и отслеживается, но {1} не удалось удалить{2}.",
  "{0} is running": "{0} выполняется",

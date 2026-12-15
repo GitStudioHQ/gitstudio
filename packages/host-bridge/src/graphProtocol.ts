@@ -143,6 +143,12 @@ export interface GraphInitMessage {
    */
   refPreset?: RefPreset;
   /**
+   * The changed-file menu's actions this host can carry out (#172), when they
+   * differ from the webview's default: a Remote, WSL, container or web window
+   * has no local file manager to reveal in.
+   */
+  fileActions?: readonly FileActionId[];
+  /**
    * Every ref the picker can offer — the filtered-out ones included — sent
    * only when it CHANGED since this host last sent one to this webview.
    *

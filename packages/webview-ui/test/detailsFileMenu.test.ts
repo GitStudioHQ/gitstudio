@@ -267,3 +267,42 @@ test("the N commits selected summary's files have the menu too", { skip }, async
   `, OPTS);
   assert.deepEqual(v.fails, [], v.fails.join("\n"));
 });
+
+test("a refresh under the menu: the same file keeps it, a changed status or another commit closes it, and the keyboard stays in the list", { skip }, async () => {
+  const v = await runInChrome(CHROME!, ENTRY, MOUNT + `
+    const again = (files, s = sha(0)) => host({ type: "commitDetails", details: {
+      kind: "commit", sha: s, shortSha: s.slice(0, 7), parents: [sha(1)],
+      author: "Ada", authorEmail: "ada@example.com", authorDate: 1700000000,
+      committer: "Ada", committerEmail: "ada@example.com", committerDate: 1700000000,
+      subject: "a commit", body: "", refs: [], hasRemote: false, files,
+    } });
+    const openByKey = async (name) => {
+      const r = rowNamed(name);
+      r.focus();
+      await key("F10", { shiftKey: true }, r);
+      expect(!!menu() && pane.shadowRoot.activeElement?.classList.contains("fmenu-item"), "the menu is open and has the keyboard");
+    };
+    const inList = () => pane.shadowRoot.activeElement?.getAttribute("role") === "treeitem";
+
+    // The same commit re-sent with the file unchanged: the menu stays.
+    await openByKey("main.ts");
+    await again(FILES.map((f) => ({ ...f })));
+    await settle();
+    expect(!!menu(), "an unchanged refresh keeps the menu");
+
+    // Its file now deleted: Open File and Reveal no longer apply — the menu closes,
+    // and the keyboard goes back to the list, not the page.
+    await again(FILES.map((f) => (f.path === "src/app/main.ts" ? { ...f, status: "D" } : f)));
+    await settle();
+    expect(!menu(), "a status change under the menu closes it");
+    expect(inList(), "…and the keyboard is back in the list (" + (pane.shadowRoot.activeElement?.tagName ?? document.activeElement?.tagName) + ")");
+
+    // Another commit arriving while the menu has the keyboard: same.
+    await openByKey("README.md");
+    await again(FILES, sha(1));
+    await settle();
+    expect(!menu(), "another commit closes the menu");
+    expect(inList(), "…and the keyboard lands on that commit's list (" + (pane.shadowRoot.activeElement?.tagName ?? document.activeElement?.tagName) + ")");
+  `, OPTS);
+  assert.deepEqual(v.fails, [], v.fails.join("\n"));
+});
