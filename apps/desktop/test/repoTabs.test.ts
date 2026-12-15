@@ -28,7 +28,7 @@ import {
 } from "../src/main/repoNotice";
 import { isExpectedError } from "../src/main/expectedError";
 import { spawn } from "node:child_process";
-import { tabStatuses, trashRefusal } from "../src/main/localRepos";
+import { forgetLocalStatus, tabStatuses, trashRefusal } from "../src/main/localRepos";
 import { removeTempRepo } from "./tmpRepo";
 import type { GitContext } from "@gitstudio/git-service/index";
 
@@ -448,17 +448,32 @@ test("row 14: a folder that is gone is never handed to git to count", async () =
   assert.deepEqual(st, { "/r/here": { dirty: 2 }, "/r/gone": { gone: true } });
 });
 
-test("tab change count clears on the next read after the working tree is clean", async () => {
+test("tab change count clears on the next read once the watcher says the files moved", async () => {
   const repo = mkdtempSync(join(tmpdir(), "gs-tab-dirty-"));
+  const other = mkdtempSync(join(tmpdir(), "gs-tab-other-"));
   try {
-    execFileSync("git", ["-c", "init.defaultBranch=main", "init", repo], { stdio: "ignore" });
+    for (const r of [repo, other]) execFileSync("git", ["-c", "init.defaultBranch=main", "init", r], { stdio: "ignore" });
     const file = join(repo, "work.txt");
     writeFileSync(file, "work\n");
-    assert.equal((await tabStatuses([repo]))[repo]?.dirty, 1);
+    writeFileSync(join(other, "x.txt"), "x\n");
+    const first = await tabStatuses([repo, other]);
+    assert.equal(first[repo]?.dirty, 1);
+    assert.equal(first[other]?.dirty, 1);
     rmSync(file);
-    assert.equal((await tabStatuses([repo]))[repo]?.dirty, 0);
+    rmSync(join(other, "x.txt"));
+    // The watcher (main.ts) clears the active repository's entry when its
+    // files move — that tab's count is current on the very next read…
+    forgetLocalStatus(repo);
+    const second = await tabStatuses([repo, other]);
+    assert.equal(second[repo]?.dirty, 0, "the watched repository is read again");
+    // …while a background tab, which the watcher does not follow, answers
+    // from the shared cache until its TTL: no git status per save per tab.
+    assert.equal(second[other]?.dirty, 1, "an unwatched tab is not re-probed on every read");
   } finally {
+    forgetLocalStatus(repo);
+    forgetLocalStatus(other);
     removeTempRepo(repo);
+    removeTempRepo(other);
   }
 });
 
