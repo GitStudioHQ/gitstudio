@@ -6645,7 +6645,9 @@ body.resizing-h .rail-resizer-grip { background: var(--gs-accent); width: 2px; }
   display: flex;
   flex-direction: column;
 }
-.main-stack > .view-host { flex: 1 1 auto; min-height: 0; }
+/* --gs-menu-floor: the graph's context menus end at the graph's bottom edge,
+   so they never cover the bottom dock below it (commit-graph.ts fitCtxMenu). */
+.main-stack > .view-host { flex: 1 1 auto; min-height: 0; --gs-menu-floor: graph; }
 body.resizing-v { cursor: row-resize; user-select: none; }
 
 /* ── Reusable collapsible bottom dock (BottomDock) ─────────────────────────── */
@@ -13050,6 +13052,7 @@ body.vscode-light .log-pane {
    its +/− counts the same, a job's time 4.13:1, a rebase row's age and SHA
    4.32:1. */
 .row-landed,
+.branch-row.is-current,
 .review-verdict.is-selected,
 .dropdown-item.is-current,
 .file-row.active,

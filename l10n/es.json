@@ -3363,6 +3363,7 @@
  "Push tag": "Publicar etiqueta",
  "Push tag {0} to the remote": "Publicar la etiqueta {0} en el remoto",
  "Push these commits to the upstream": "Publicar estos commits en el upstream",
+ "Push this branch of {0} to its remote": "Hacer push de esta rama de {0} a su remoto",
  "Push to": "Publicar en",
  "Push to another remote": "Publicar en otro remoto",
  "Push to the upstream branch?": "¿Publicar en la rama upstream?",

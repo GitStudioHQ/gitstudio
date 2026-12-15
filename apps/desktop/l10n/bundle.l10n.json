@@ -2585,6 +2585,7 @@
  "Push failed.": "Push failed.",
  "Push it to": "Push it to",
  "Push tag {0} to the remote": "Push tag {0} to the remote",
+ "Push this branch of {0} to its remote": "Push this branch of {0} to its remote",
  "Push to another remote": "Push to another remote",
  "Push {0}": "Push {0}",
  "Push {0} and track it, but leave {1} where it is.": "Push {0} and track it, but leave {1} where it is.",

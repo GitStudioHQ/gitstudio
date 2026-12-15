@@ -3363,6 +3363,7 @@
  "Push tag": "Отправить тег",
  "Push tag {0} to the remote": "Отправить тег {0} на удалённый репозиторий",
  "Push these commits to the upstream": "Отправить эти коммиты в вышестоящую ветку",
+ "Push this branch of {0} to its remote": "Отправить эту ветку {0} в её удалённый репозиторий",
  "Push to": "Отправить в",
  "Push to another remote": "Отправить в другой удалённый репозиторий",
  "Push to the upstream branch?": "Отправить в вышестоящую ветку?",

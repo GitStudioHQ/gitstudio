@@ -3363,6 +3363,7 @@
  "Push tag": "Wypchnij tag",
  "Push tag {0} to the remote": "Wypchnij tag {0} do remote",
  "Push these commits to the upstream": "Wypchnij te commity do upstream",
+ "Push this branch of {0} to its remote": "Wypchnij ten branch {0} do jego remote",
  "Push to": "Wypchnij do",
  "Push to another remote": "Wypchnij do innego zdalnego repozytorium",
  "Push to the upstream branch?": "Wypchnąć do brancha upstream?",

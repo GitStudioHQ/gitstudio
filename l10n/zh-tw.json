@@ -3363,6 +3363,7 @@
  "Push tag": "推送標籤",
  "Push tag {0} to the remote": "將標籤 {0} 推送到遠端",
  "Push these commits to the upstream": "將這些提交推送到上游",
+ "Push this branch of {0} to its remote": "將 {0} 的此分支推送到其遠端",
  "Push to": "推送到",
  "Push to another remote": "推送到另一個遠端儲存庫",
  "Push to the upstream branch?": "推送到上游分支？",

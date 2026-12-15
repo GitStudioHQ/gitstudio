@@ -486,6 +486,8 @@ const DOCK_SCRIPT = `
   root.style.height = "350px";
   // Even if a host still publishes its dock height, the graph already shrank.
   root.style.setProperty("--dock-reserve", "350px");
+  // The desktop opts its graph menus into ending at the graph (app.css).
+  root.style.setProperty("--gs-menu-floor", "graph");
   await settle();
   const host = el.getBoundingClientRect();
   $(TRIGGER).click();
@@ -515,6 +517,31 @@ const DOCK_SCRIPT = `
 
 test("graph popups use the resized graph above a tall dock", { skip: !CHROME && "no Chrome on this machine" }, async () => {
   const v = await runInChrome(CHROME!, GRAPH, MOUNT_GRAPH + DOCK_SCRIPT, { css: CSS_GRAPH, width: 1100, height: 700 });
+  assert.deepEqual(v.fails, [], v.fails.join("\n"));
+});
+
+/**
+ * The extension's shape: no `--gs-menu-floor`, and the commit details docked
+ * under a short graph. The commit menu may cover that pane, as it always
+ * could — capping it at the graph's bottom squeezed it into the graph's share.
+ */
+const NO_FLOOR_SCRIPT = `
+  const root = document.getElementById("root");
+  root.style.height = "350px";
+  await settle();
+  const host = el.getBoundingClientRect();
+  el.showCommitMenu(sha(1), 300, 250, "commit 1", Array.from({ length: 20 }, (_, i) => ({
+    id: "item" + i, label: "Item " + i, icon: "git-commit",
+  })));
+  await settle();
+  const menu = $(".gh-commit-menu").getBoundingClientRect();
+  notes.menuBottom = Math.round(menu.bottom); notes.hostBottom = Math.round(host.bottom);
+  expect(menu.bottom > host.bottom + 20, "with no floor the menu may run below the graph (" + Math.round(menu.bottom) + " vs " + Math.round(host.bottom) + ")");
+  expect(menu.bottom <= window.innerHeight, "…and still fits the window");
+`;
+
+test("graph menus may cover the page below the graph when the host sets no floor", { skip: !CHROME && "no Chrome on this machine" }, async () => {
+  const v = await runInChrome(CHROME!, GRAPH, MOUNT_GRAPH + NO_FLOOR_SCRIPT, { css: CSS_GRAPH, width: 1100, height: 700 });
   assert.deepEqual(v.fails, [], v.fails.join("\n"));
 });
 

@@ -3363,6 +3363,7 @@
  "Push tag": "Odeslat značku",
  "Push tag {0} to the remote": "Odeslat značku {0} na vzdálený repozitář",
  "Push these commits to the upstream": "Odeslat tyto commity do upstreamu",
+ "Push this branch of {0} to its remote": "Odeslat tuto větev {0} do jejího vzdáleného repozitáře",
  "Push to": "Odeslat do",
  "Push to another remote": "Odeslat do jiného vzdáleného repozitáře",
  "Push to the upstream branch?": "Odeslat do upstreamové větve?",

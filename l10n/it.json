@@ -3363,6 +3363,7 @@
  "Push tag": "Push del tag",
  "Push tag {0} to the remote": "Esegui il push del tag {0} sul remoto",
  "Push these commits to the upstream": "Esegui il push di questi commit sull'upstream",
+ "Push this branch of {0} to its remote": "Esegui il push di questo ramo di {0} sul suo remoto",
  "Push to": "Push su",
  "Push to another remote": "Push su un altro remoto",
  "Push to the upstream branch?": "Eseguire il push sul ramo upstream?",

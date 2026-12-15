@@ -3130,8 +3130,17 @@ export class CommitGraph extends LitElement {
       this.commitMenu ? ".gh-commit-menu" : ".gh-chip-menu",
     );
     if (!el) return;
-    // Fixed menus use viewport coordinates. Exclude everything below the graph.
-    const bottomReserve = Math.max(0, window.innerHeight - this.getBoundingClientRect().bottom);
+    // A host with a panel right under the graph that a menu must not cover —
+    // the desktop's bottom dock — opts in with `--gs-menu-floor: graph`, and
+    // the menu then ends at the graph's bottom edge. Anywhere else (the
+    // extension's commit details docked under the graph) the menu may cover
+    // the rest of the page, as it always could: clipping it there squeezed it
+    // into the graph's share of the height.
+    const floorAtGraph =
+      getComputedStyle(this).getPropertyValue("--gs-menu-floor").trim() === "graph";
+    const bottomReserve = floorAtGraph
+      ? Math.max(0, window.innerHeight - this.getBoundingClientRect().bottom)
+      : 0;
     fitMenu(el, ("at" in m && m.at) || atPoint(m.x, m.y), { bottomReserve });
   }
 

@@ -3363,6 +3363,7 @@
  "Push tag": "태그 푸시",
  "Push tag {0} to the remote": "태그 {0}을(를) 원격에 푸시",
  "Push these commits to the upstream": "업스트림에 이 커밋들 푸시",
+ "Push this branch of {0} to its remote": "{0}의 이 브랜치를 원격으로 푸시",
  "Push to": "다음으로 푸시",
  "Push to another remote": "다른 원격으로 푸시",
  "Push to the upstream branch?": "업스트림 브랜치로 푸시하시겠습니까?",

@@ -229,10 +229,25 @@ export async function localStatuses(
 }
 
 /**
+ * A repository's files moved — the watcher said so, a commit or a save, in
+ * the app or outside it — so its next status read asks git instead of
+ * answering from the TTL. Only that repository: the watcher follows the
+ * active tab, and the others cannot have changed through it.
+ *
+ * Without this, a tab's change count read within ten seconds of the last read
+ * kept the old number after a commit (#171), and so did Home's and the
+ * Repositories screen's cards, which read the same cache.
+ */
+export function forgetLocalStatus(root: string): void {
+  statusCache.delete(root);
+}
+
+/**
  * What the repository tab row says about each open tab (issue #32): its
- * change count, or that its folder is GONE. The tab strip already debounces
- * refreshes after file changes and Git operations, so read the current count
- * from disk on each request.
+ * change count, or that its folder is GONE. Through the shared per-repository
+ * cache: the watcher clears the active repository's entry the moment its files
+ * move (forgetLocalStatus), so that tab's count is current, while every save
+ * does not re-run `git status` in every other open tab — up to 16 of them.
  * A folder that is gone is never handed to git: there is nothing to count.
  */
 export async function tabStatuses(
@@ -246,9 +261,7 @@ export async function tabStatuses(
   const take = roots.slice(0, STATUS_ROOTS_CAP);
   const present = await Promise.all(take.map((r) => isRepo(r).catch(() => false)));
   const available = take.filter((_, i) => present[i]);
-  const counts = deps.statuses
-    ? await deps.statuses(available)
-    : Object.fromEntries(await mapLimit(available, 4, async (root) => [root, await statusOf(root)] as const));
+  const counts = await (deps.statuses ?? ((r: string[]) => localStatuses(r)))(available);
   const out: Record<string, RepoTabStatus> = {};
   take.forEach((r, i) => {
     out[r] = present[i] ? { dirty: counts[r]?.dirty } : { gone: true };

@@ -46,6 +46,7 @@ import {
   visibleRepoFolders,
   realOrResolve,
   localStatuses,
+  forgetLocalStatus,
   tabStatuses,
   wasLastScanTruncated,
   LocalRepoScanner,
@@ -1656,6 +1657,8 @@ async function boot(): Promise<void> {
       const w = new RepoWatcher(root, (info) => {
         // What the conflicts dashboard read is stale the moment git moves.
         bridge.invalidateConflictState();
+        // …and so is its cached status: the tab's change count, Home's card.
+        forgetLocalStatus(root);
         // Say WHICH repository: an event that lands after a switch is about
         // the tab you left, and must not refresh the one in front.
         send("repo:filesChanged", { ...info, root });

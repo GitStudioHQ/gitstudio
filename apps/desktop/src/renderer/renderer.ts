@@ -2191,8 +2191,10 @@ class App {
       return;
     }
     if (gen !== this.routeGen) return;
-    // The branch list and toolbar read upstream counts through different channels.
-    await this.updateSync(0).catch(() => {});
+    // The branch list and toolbar read upstream counts through different
+    // channels: refresh the toolbar's too, but alongside the list — the rows
+    // do not need its answer, so their first paint must not wait for git.
+    void this.updateSync(0).catch(() => {});
     if (gen !== this.routeGen) return;
     // Stashes join the ref manager: they're refs too, and this is the only
     // browsable surface they have.
@@ -2719,7 +2721,7 @@ class App {
       if (live !== this.routeGen) return;
       await this.refreshRefs();
       locals = await gget("branches:list", undefined);
-      await this.updateSync(0).catch(() => {});
+      void this.updateSync(0).catch(() => {});
       try {
         stashes = await host.invoke("stash:list", undefined);
         stashFailed = false;
@@ -3286,7 +3288,11 @@ class App {
         action === "apply" ? "stash:apply" : action === "pop" ? "stash:pop" : "stash:drop",
         st.sha || st.ref,
       );
-      if (!stillHere()) return;
+      // git has run by now, so what happened is said even if the user moved
+      // to another repository meanwhile — a pop that stopped on conflicts in
+      // repo A must not pass in silence. Only the repaint (and a drop's Undo,
+      // which belongs to A's history) is for the repository still in front.
+      const moved = !stillHere();
       // Uncommitted changes in the stash's way were asked about (Stash &
       // Retry or Cancel — bridge.ts), and the user cancelled: nothing ran.
       if (r.cancelled) return;
@@ -3300,7 +3306,7 @@ class App {
                 : l10n.t("Couldn't drop {0}.", st.ref)),
           r.expected ? "info" : "error",
         );
-        if (this.currentView === "changes") await refresh();
+        if (!moved && this.currentView === "changes") await refresh();
         return;
       }
       // A drop removes a ref; the commit behind it is untouched, so this is
@@ -3308,7 +3314,7 @@ class App {
       // reverse. Pop and apply are not offered an undo: they have already put
       // the changes into the working tree, and taking them back out is a
       // different and much less safe operation than it looks.
-      if (action === "drop" && st.sha) {
+      if (action === "drop" && st.sha && !moved) {
         const sha = st.sha;
         didUndoable(l10n.t("Dropped {0}.", st.ref), {
           label: l10n.t("Put the stash back"),
@@ -3334,7 +3340,7 @@ class App {
           "success",
         );
       }
-      await refresh();
+      if (!moved) await refresh();
     });
   }
 
@@ -4093,7 +4099,12 @@ class App {
       timeTitle: b.date ? absTime(b.date) : undefined,
       actions,
       onOpen: (event) => {
-        if (event?.metaKey) {
+        // ⌘-click on macOS, Ctrl-click elsewhere — the platform's own
+        // "do the primary thing" modifier, as ⌘/Ctrl+Enter is for keys.
+        // (metaKey alone was the Windows/Super key off the Mac, which most
+        // Linux window managers swallow.)
+        const mod = navigator.platform.toLowerCase().includes("mac") ? event?.metaKey : event?.ctrlKey;
+        if (mod) {
           if (!b.current) void this.checkoutRef(b.fullName);
           return;
         }
@@ -7408,10 +7419,16 @@ class App {
     // whole working tree. A control must do what it says, even when the state
     // underneath it has moved.
     let stashScope: string[] = [];
+    // Whether the working tree has been read for this render. Until it has —
+    // and when the read fails — the button is disabled for want of an answer,
+    // not because the tree is clean, so it must not say "Working tree clean".
+    let treeRead = false;
     const syncStashBtn = (): void => {
       stashScope = this.selectionPaths();
       const n = stashScope.length;
-      const label = stashBtn.disabled
+      const label = !treeRead
+        ? l10n.t("Stash")
+        : stashBtn.disabled
         ? l10n.t("Working tree clean")
         : n === 0
           ? l10n.t("Stash all changes…")
@@ -7882,6 +7899,7 @@ class App {
     // What the composer's enable rule needs to know: is there anything here to
     // commit at all. Set on every render, before the empty-tree early return.
     this.changesHaveWork = files.length > 0;
+    treeRead = true;
     stashBtn.disabled = !this.changesHaveWork;
     this.syncCommitEnabled?.();
     // Rebuilt with the rows below, so a shift-range always covers what is on
@@ -9406,7 +9424,7 @@ class App {
         : l10n.t("Pull into {0}", where);
       const pushTitle = s?.ahead
         ? l10n.t("Push {0} from {1} to {2}", plural(s.ahead, "commit"), where, String(s.upstream))
-        : l10n.t("Push");
+        : l10n.t("Push this branch of {0} to its remote", where);
       if (expanded) {
         wrap.classList.remove("has-action");
         set("cloud", l10n.t("Publish"), publishTitle, "publish", !!s?.branch && s.noUpstream);
