@@ -494,8 +494,10 @@ export class CommitGraphPanel {
    * one it was given (applyGraphInitRefs), so an unchanged list is left out.
    */
   private postInit(init: Omit<GraphInitMessage, "type" | "refList">, list: GraphRefEntry[]): void {
+    // The changed-file menu's actions this window carries out (#172) ride on every init.
+    init = { ...init, fileActions: fileActionsHere() };
     const refList = this.refListCourier.take(list);
-    this.post({ type: "graphInit", ...init, ...(refList ? { refList } : {}), fileActions: fileActionsHere() });
+    this.post({ type: "graphInit", ...init, ...(refList ? { refList } : {}) });
   }
 
   /** Best-effort: resolve real author photos and push them to the webview to
