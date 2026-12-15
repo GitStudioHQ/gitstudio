@@ -98,6 +98,8 @@ export class DiffView {
   /** F7 is registered once per view, scoped to its editors (installNavigationKeys). */
   private navKeysInstalled = false;
   private readonly keyScope = `gsDiffView${++diffViewSerial}`;
+  private revealFirstOnLayout = false;
+  private revealedBlock?: DiffBlock;
   /** Timestamp of the last local right-pane edit (typing / transfer). */
   private lastLocalEdit = 0;
   /** Guards the content listener while WE write external text into a pane. */
@@ -292,6 +294,7 @@ export class DiffView {
       // A large file draws no word ranges, so none are computed either.
       innerLineBudget: this.largeFile ? 0 : undefined,
     });
+    this.revealedBlock = undefined;
     this.installAlignment(this.model);
     this.decorations?.apply(this.model, {
       showInner: this.renderOptions.showInner && !this.largeFile,
@@ -659,6 +662,7 @@ export class DiffView {
     }
     this.viewSubs.push(
       this.left.onDidScrollChange(() => this.scheduleButtons()),
+      this.right.onDidChangeCursorPosition(() => { this.revealedBlock = undefined; }),
       this.right.onDidChangeModelContent(() => {
         // Keep overlays tracking the text instantly; the model catches up
         // via the debounced re-diff.
@@ -678,9 +682,7 @@ export class DiffView {
 
   private observeResize(): void {
     this.resizeObserver = new ResizeObserver(() => {
-      for (const editor of this.editors) {
-        editor.layout();
-      }
+      this.layout();
       this.scheduleButtons();
     });
     this.resizeObserver.observe(this.container);
@@ -698,21 +700,27 @@ export class DiffView {
 
   // --- change navigation (F7 / Shift+F7) ---
 
-  /** Scrolls the right pane to the next change after the current viewport top. */
-  public goToNextChange(): void {
-    this.navigate(1);
+  /** Reveal the first change once the editor is visible, without taking focus. */
+  public goToFirstChange(): void {
+    const first = this.model?.blocks[0];
+    this.revealFirstOnLayout = !!first && !this.container.clientHeight;
+    if (first && !this.revealFirstOnLayout) this.revealBlock(first, false);
   }
 
-  public goToPrevChange(): void {
-    this.navigate(-1);
+  public goToNextChange(focus = true): void {
+    this.navigate(1, focus);
   }
 
-  private navigate(direction: 1 | -1): void {
+  public goToPrevChange(focus = true): void {
+    this.navigate(-1, focus);
+  }
+
+  private navigate(direction: 1 | -1, focus: boolean): void {
     if (!this.model || !this.right || this.model.blocks.length === 0) {
       return;
     }
     const blocks = this.model.blocks;
-    const current = this.right.getPosition()?.lineNumber ?? 1;
+    const current = this.revealedBlock?.rightSpan.start ?? this.right.getPosition()?.lineNumber ?? 1;
 
     let target: DiffBlock;
     if (direction === 1) {
@@ -721,7 +729,7 @@ export class DiffView {
       const before = blocks.filter((b) => b.rightSpan.start < current);
       target = before.length ? before[before.length - 1] : blocks[blocks.length - 1];
     }
-    this.revealBlock(target);
+    this.revealBlock(target, focus);
   }
 
   /** Put the caret in the right side, where it is unless the user moved it. */
@@ -729,14 +737,19 @@ export class DiffView {
     this.right?.focus();
   }
 
-  private revealBlock(block: DiffBlock): void {
-    if (!this.right) {
+  private revealBlock(block: DiffBlock, focus: boolean): void {
+    if (!this.left || !this.right) {
       return;
     }
-    const line = block.rightSpan.start;
-    this.right.revealLineInCenter(line);
-    this.right.setPosition({ lineNumber: line, column: 1 });
-    this.right.focus();
+    this.right.setPosition({ lineNumber: block.rightSpan.start, column: 1 });
+    this.revealedBlock = block;
+    // A deletion has no right-side line to reveal, especially at EOF.
+    if (block.rightSpan.start === block.rightSpan.endExclusive) {
+      this.left.revealLineInCenter(block.leftSpan.start, monaco.editor.ScrollType.Immediate);
+    } else {
+      this.right.revealLineInCenter(block.rightSpan.start, monaco.editor.ScrollType.Immediate);
+    }
+    if (focus) this.right.focus();
   }
 
   /**
@@ -748,6 +761,7 @@ export class DiffView {
    */
   public layout(): void {
     for (const editor of this.editors) editor.layout();
+    if (this.revealFirstOnLayout) this.goToFirstChange();
   }
 
   public dispose(): void {
@@ -769,6 +783,8 @@ export class DiffView {
     this.decorations?.clear();
     this.decorations = undefined;
     this.model = undefined;
+    this.revealedBlock = undefined;
+    this.revealFirstOnLayout = false;
     for (const sub of this.viewSubs) {
       sub.dispose();
     }

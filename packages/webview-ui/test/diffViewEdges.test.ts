@@ -22,6 +22,37 @@ import { findChrome, runMergePage } from "./fixtures/mergeViewPage";
 const CHROME = findChrome();
 const skip = !CHROME && "no Chrome on this machine";
 
+test("change navigation opens at the first change and reaches an end-of-file deletion", { skip }, async () => {
+  const v = await runMergePage(CHROME!, `
+    const left = Array.from({ length: 300 }, (_, i) => "Context line " + (i + 1));
+    const right = left.slice(0, -1);
+    right[89] = "First change";
+    right[189] = "Second change";
+    const dv = new gsMerge.DiffView(host);
+    dv.render({
+      leftLabel: "Base", rightLabel: "Head", fileName: "x.txt", rightEditable: false,
+      leftText: left.join("\\n"), rightText: right.join("\\n"),
+    });
+    const showsLine = (editor, line) => {
+      const top = editor.getTopForLineNumber(line);
+      const scrollTop = editor.getScrollTop();
+      return top >= scrollTop && top < scrollTop + editor.getLayoutInfo().height;
+    };
+    dv.goToFirstChange();
+    expect(showsLine(dv.right, 90), "opening reveals the first change");
+    expect(!dv.right.hasTextFocus(), "opening keeps focus where it was");
+    dv.goToNextChange(false);
+    expect(showsLine(dv.right, 190), "Next reveals the second change");
+    dv.goToNextChange(false);
+    expect(showsLine(dv.left, 300), "Next reveals the end-of-file deletion on the left");
+    dv.goToPrevChange(false);
+    expect(showsLine(dv.right, 190), "Previous goes back from the deletion");
+    expect(dv.left.getScrollTop() === dv.right.getScrollTop(), "both panes stay aligned");
+    dv.dispose();
+  `);
+  assert.deepEqual(v.fails, [], v.fails.join("\n"));
+});
+
 test("copying every change reproduces the left text exactly, at the edges of the file too", { skip }, async () => {
   const v = await runMergePage(CHROME!, `
     const { EndOfLineSequence } = gsMerge.monaco.editor;
