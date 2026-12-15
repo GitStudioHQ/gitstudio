@@ -13052,6 +13052,7 @@ body.vscode-light .log-pane {
    its +/− counts the same, a job's time 4.13:1, a rebase row's age and SHA
    4.32:1. */
 .row-landed,
+.branch-row.is-current,
 .review-verdict.is-selected,
 .dropdown-item.is-current,
 .file-row.active,

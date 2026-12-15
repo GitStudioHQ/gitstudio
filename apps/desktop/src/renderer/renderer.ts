@@ -4097,7 +4097,12 @@ class App {
       timeTitle: b.date ? absTime(b.date) : undefined,
       actions,
       onOpen: (event) => {
-        if (event?.metaKey) {
+        // ⌘-click on macOS, Ctrl-click elsewhere — the platform's own
+        // "do the primary thing" modifier, as ⌘/Ctrl+Enter is for keys.
+        // (metaKey alone was the Windows/Super key off the Mac, which most
+        // Linux window managers swallow.)
+        const mod = navigator.platform.toLowerCase().includes("mac") ? event?.metaKey : event?.ctrlKey;
+        if (mod) {
           if (!b.current) void this.checkoutRef(b.fullName);
           return;
         }

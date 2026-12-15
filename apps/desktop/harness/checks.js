@@ -16227,8 +16227,10 @@
       if (!row) return c.ok(false, "there is another local branch to check out");
       const name = row.dataset.ref;
       const before = window.__GS_ROUTES.length;
+      // The platform's modifier: ⌘ on macOS, Ctrl elsewhere (renderer.ts).
+      const mac = /mac/i.test(navigator.platform);
       row.querySelector(".sec-row-title").dispatchEvent(new MouseEvent("click", {
-        bubbles: true, metaKey: true,
+        bubbles: true, metaKey: mac, ctrlKey: !mac,
       }));
       await settle(700);
       const checkout = window.__GS_INVOKED.findLast(
