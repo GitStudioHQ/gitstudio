@@ -2624,7 +2624,17 @@ export class GitBridge {
       // The target as the question saw it is the run's own check (it names
       // where the target is now); a source that moved, or a fast-forward that
       // is one no longer, is refused here.
-      if (p.targetSha === req.from && (p.sourceSha !== req.to || p.kind !== "fast-forward")) {
+      if (p.targetSha === req.from && p.kind !== "fast-forward") {
+        // The target did not move, yet it is a fast-forward no longer: it was
+        // checked out (here or in another worktree) while the question was up.
+        return {
+          ok: false,
+          changed: false,
+          expected: true,
+          message: l10n.t("Which branch is checked out changed while you were being asked. Nothing was merged — try again."),
+        };
+      }
+      if (p.targetSha === req.from && p.sourceSha !== req.to) {
         return {
           ok: false,
           changed: false,

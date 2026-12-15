@@ -134,6 +134,7 @@
  "'{0}' has no upstream to pull from.": "'{0}'에 풀할 업스트림이 없습니다.",
  "'{0}' has the only copy of its commits, so Undo won't delete it. Nothing was changed.": "'{0}'이 해당 커밋의 유일한 복사본을 가지고 있어 실행 취소로 삭제되지 않습니다. 아무것도 변경되지 않았습니다.",
  "'{0}' is": "'{0}'은",
+ "'{0}' is being rebased in the worktree at {1}, so it was not moved back. Nothing was changed.": "'{0}'은(는) {1}의 워크트리에서 리베이스 중이므로 되돌리지 않았습니다. 아무것도 변경되지 않았습니다.",
  "'{0}' is being rebased in the worktree at {1}. Finish or abort that rebase, then merge into it.": "'{0}'은(는) {1}의 워크트리에서 리베이스 중입니다. 그 리베이스를 완료하거나 중단한 다음 병합하세요.",
  "'{0}' is checked out in another worktree, at {1}, so this one can't switch back to it.": "'{0}'은 다른 작업 폴더({1})에서 체크아웃되어 있어 여기서 다시 전환할 수 없습니다.",
  "'{0}' is checked out in another worktree, at {1}. Reset it there, or check out another branch in that worktree first.": "'{0}'은 다른 작업 폴더({1})에서 체크아웃되어 있습니다. 그곳에서 리셋하거나 먼저 다른 브랜치를 체크아웃하세요.",

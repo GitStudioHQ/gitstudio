@@ -171,6 +171,7 @@
  "'{0}' has the only copy of its commits, so Undo won't delete it. Nothing was changed.": "'{0}' хранит единственную копию своих коммитов, поэтому Отмена не удалит её. Ничего не изменено.",
  "'{0}' is": "'{0}' —",
  "'{0}' is back where it was, but your uncommitted changes couldn't be put back ({1}). They are kept in {2} — `git stash apply {2}` brings them back.": "«{0}» вернулась туда, где была, но ваши незакоммиченные изменения не удалось вернуть ({1}). Они сохранены в {2} — `git stash apply {2}` вернёт их.",
+ "'{0}' is being rebased in the worktree at {1}, so it was not moved back. Nothing was changed.": "'{0}' сейчас перебазируется в рабочем дереве {1}, поэтому она не возвращена назад. Ничего не изменено.",
  "'{0}' is being rebased in the worktree at {1}. Finish or abort that rebase, then merge into it.": "'{0}' сейчас перебазируется в рабочем дереве {1}. Завершите или прервите это перебазирование, затем сливайте в неё.",
  "'{0}' is checked out in another worktree, at {1}, so this one can't switch back to it.": "'{0}' извлечена в другом рабочем каталоге, {1}, поэтому отсюда на неё не переключиться обратно.",
  "'{0}' is checked out in another worktree, at {1}. Reset it there, or check out another branch in that worktree first.": "'{0}' извлечена в другом рабочем каталоге, {1}. Сбросьте её там, либо сначала переключитесь на другую ветку в том каталоге.",

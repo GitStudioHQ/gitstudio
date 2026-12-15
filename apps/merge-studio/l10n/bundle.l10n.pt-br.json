@@ -46,6 +46,7 @@
  "'{0}' has no upstream to pull from.": "'{0}' não tem upstream para fazer pull.",
  "'{0}' has the only copy of its commits, so Undo won't delete it. Nothing was changed.": "'{0}' tem a única cópia de seus commits, então Desfazer não vai excluí-lo. Nada foi alterado.",
  "'{0}' is": "'{0}' é",
+ "'{0}' is being rebased in the worktree at {1}, so it was not moved back. Nothing was changed.": "'{0}' está passando por rebase no worktree em {1}, então não foi revertido. Nada foi alterado.",
  "'{0}' is being rebased in the worktree at {1}. Finish or abort that rebase, then merge into it.": "'{0}' está passando por rebase no worktree em {1}. Conclua ou aborte esse rebase e depois mescle nele.",
  "'{0}' is checked out in another worktree, at {1}, so this one can't switch back to it.": "'{0}' está com checkout feito em outro worktree, em {1}, então este não pode voltar a ele.",
  "'{0}' is checked out in another worktree, at {1}. Reset it there, or check out another branch in that worktree first.": "'{0}' está com checkout feito em outro worktree, em {1}. Redefina-o lá, ou faça checkout de outro branch nesse worktree primeiro.",

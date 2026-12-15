@@ -46,6 +46,7 @@
  "'{0}' has no upstream to pull from.": "« {0} » n'a pas d'amont depuis lequel tirer.",
  "'{0}' has the only copy of its commits, so Undo won't delete it. Nothing was changed.": "« {0} » détient la seule copie de ses commits, Annuler ne la supprimera donc pas. Rien n'a changé.",
  "'{0}' is": "« {0} » est",
+ "'{0}' is being rebased in the worktree at {1}, so it was not moved back. Nothing was changed.": "« {0} » est en cours de rebase dans le worktree situé à {1}, elle n’a donc pas été remise en place. Rien n’a été modifié.",
  "'{0}' is being rebased in the worktree at {1}. Finish or abort that rebase, then merge into it.": "« {0} » est en cours de rebase dans le worktree situé à {1}. Terminez ou abandonnez ce rebase, puis fusionnez dedans.",
  "'{0}' is checked out in another worktree, at {1}, so this one can't switch back to it.": "« {0} » est extraite dans une autre arborescence de travail, à {1} ; celle-ci ne peut donc pas y revenir.",
  "'{0}' is checked out in another worktree, at {1}. Reset it there, or check out another branch in that worktree first.": "« {0} » est extraite dans une autre arborescence de travail, à {1}. Réinitialisez-la là, ou extrayez d'abord une autre branche dans cette arborescence de travail.",

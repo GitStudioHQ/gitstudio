@@ -171,6 +171,7 @@
  "'{0}' has the only copy of its commits, so Undo won't delete it. Nothing was changed.": "'{0}' 持有其提交的唯一副本，因此撤销不会删除它。未做任何更改。",
  "'{0}' is": "'{0}' 是",
  "'{0}' is back where it was, but your uncommitted changes couldn't be put back ({1}). They are kept in {2} — `git stash apply {2}` brings them back.": "“{0}”已恢复到原位，但未提交的更改无法恢复（{1}）。它们保存在 {2} 中 — 运行 `git stash apply {2}` 可将其恢复。",
+ "'{0}' is being rebased in the worktree at {1}, so it was not moved back. Nothing was changed.": "“{0}”正在 {1} 的工作树中进行变基，因此未将其移回。未做任何更改。",
  "'{0}' is being rebased in the worktree at {1}. Finish or abort that rebase, then merge into it.": "“{0}”正在 {1} 的工作树中进行变基。请先完成或中止该变基，然后再合并到其中。",
  "'{0}' is checked out in another worktree, at {1}, so this one can't switch back to it.": "'{0}' 已在另一个工作树（{1}）中检出，因此这个工作树无法切回它。",
  "'{0}' is checked out in another worktree, at {1}. Reset it there, or check out another branch in that worktree first.": "'{0}' 已在另一个工作树（{1}）中检出。请在那里重置，或先在该工作树中检出另一个分支。",

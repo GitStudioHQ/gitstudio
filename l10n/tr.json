@@ -171,6 +171,7 @@
  "'{0}' has the only copy of its commits, so Undo won't delete it. Nothing was changed.": "'{0}', işlemelerinin tek kopyasına sahip, bu nedenle Geri Al onu silmez. Hiçbir şey değişmedi.",
  "'{0}' is": "'{0}' şu",
  "'{0}' is back where it was, but your uncommitted changes couldn't be put back ({1}). They are kept in {2} — `git stash apply {2}` brings them back.": "'{0}' eski yerine döndü ama işlenmemiş değişiklikleriniz geri konulamadı ({1}). Bunlar {2} içinde saklanıyor — `git stash apply {2}` onları geri getirir.",
+ "'{0}' is being rebased in the worktree at {1}, so it was not moved back. Nothing was changed.": "'{0}' şu anda {1} konumundaki çalışma ağacında yeniden temellendiriliyor, bu yüzden geri alınmadı. Hiçbir şey değiştirilmedi.",
  "'{0}' is being rebased in the worktree at {1}. Finish or abort that rebase, then merge into it.": "'{0}' şu anda {1} konumundaki çalışma ağacında yeniden temellendiriliyor. O işlemi bitirin veya iptal edin, sonra içine birleştirin.",
  "'{0}' is checked out in another worktree, at {1}, so this one can't switch back to it.": "'{0}', {1} konumundaki başka bir çalışma alanında geçişli durumda, bu nedenle bu alan ona geri geçemez.",
  "'{0}' is checked out in another worktree, at {1}. Reset it there, or check out another branch in that worktree first.": "'{0}', {1} konumundaki başka bir çalışma alanında geçişli durumda. Orada sıfırlayın veya önce o çalışma alanında başka bir dala geçin.",

@@ -171,6 +171,7 @@
  "'{0}' has the only copy of its commits, so Undo won't delete it. Nothing was changed.": "'{0}' má jedinou kopii svých commitů, takže Zpět ho neodstraní. Nic se nezměnilo.",
  "'{0}' is": "'{0}' je",
  "'{0}' is back where it was, but your uncommitted changes couldn't be put back ({1}). They are kept in {2} — `git stash apply {2}` brings them back.": "'{0}' je zpět tam, kde byla, ale vaše neuložené změny se nepodařilo vrátit ({1}). Jsou uloženy v {2} — `git stash apply {2}` je vrátí zpět.",
+ "'{0}' is being rebased in the worktree at {1}, so it was not moved back. Nothing was changed.": "'{0}' se právě rebasuje ve worktree v {1}, takže nebyla vrácena zpět. Nic se nezměnilo.",
  "'{0}' is being rebased in the worktree at {1}. Finish or abort that rebase, then merge into it.": "'{0}' se právě rebasuje ve worktree v {1}. Dokončete nebo přerušte tento rebase a pak do ní slučte.",
  "'{0}' is checked out in another worktree, at {1}, so this one can't switch back to it.": "'{0}' je přepnuto v jiném pracovním stromu, v {1}, takže tento na něj nemůže přepnout zpět.",
  "'{0}' is checked out in another worktree, at {1}. Reset it there, or check out another branch in that worktree first.": "'{0}' je přepnuto v jiném pracovním stromu, v {1}. Resetujte ho tam, nebo v tom pracovním stromu nejdřív přepněte na jinou větev.",

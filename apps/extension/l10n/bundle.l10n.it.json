@@ -134,6 +134,7 @@
  "'{0}' has no upstream to pull from.": "'{0}' non ha un upstream da cui eseguire il pull.",
  "'{0}' has the only copy of its commits, so Undo won't delete it. Nothing was changed.": "'{0}' ha l'unica copia dei suoi commit, quindi Annulla non lo elimina. Nulla è stato modificato.",
  "'{0}' is": "'{0}' è",
+ "'{0}' is being rebased in the worktree at {1}, so it was not moved back. Nothing was changed.": "Su '{0}' è in corso un rebase nel worktree in {1}, quindi non è stato riportato indietro. Non è stato modificato nulla.",
  "'{0}' is being rebased in the worktree at {1}. Finish or abort that rebase, then merge into it.": "Su '{0}' è in corso un rebase nel worktree in {1}. Completa o annulla quel rebase, poi esegui il merge.",
  "'{0}' is checked out in another worktree, at {1}, so this one can't switch back to it.": "'{0}' è in checkout in un altro worktree, in {1}, quindi questo non può tornare a esso.",
  "'{0}' is checked out in another worktree, at {1}. Reset it there, or check out another branch in that worktree first.": "'{0}' è in checkout in un altro worktree, in {1}. Resettalo lì, oppure fai prima il checkout di un altro ramo in quel worktree.",

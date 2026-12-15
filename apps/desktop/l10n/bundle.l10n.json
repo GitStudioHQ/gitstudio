@@ -78,6 +78,7 @@
  "'{0}' has the only copy of its commits, so Undo won't delete it. Nothing was changed.": "'{0}' has the only copy of its commits, so Undo won't delete it. Nothing was changed.",
  "'{0}' is": "'{0}' is",
  "'{0}' is back where it was, but your uncommitted changes couldn't be put back ({1}). They are kept in {2} — `git stash apply {2}` brings them back.": "'{0}' is back where it was, but your uncommitted changes couldn't be put back ({1}). They are kept in {2} — `git stash apply {2}` brings them back.",
+ "'{0}' is being rebased in the worktree at {1}, so it was not moved back. Nothing was changed.": "'{0}' is being rebased in the worktree at {1}, so it was not moved back. Nothing was changed.",
  "'{0}' is being rebased in the worktree at {1}. Finish or abort that rebase, then merge into it.": "'{0}' is being rebased in the worktree at {1}. Finish or abort that rebase, then merge into it.",
  "'{0}' is checked out in another worktree, at {1}, so this one can't switch back to it.": "'{0}' is checked out in another worktree, at {1}, so this one can't switch back to it.",
  "'{0}' is checked out in another worktree, at {1}. Reset it there, or check out another branch in that worktree first.": "'{0}' is checked out in another worktree, at {1}. Reset it there, or check out another branch in that worktree first.",

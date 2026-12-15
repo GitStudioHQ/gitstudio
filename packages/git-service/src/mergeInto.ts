@@ -304,6 +304,18 @@ export async function undoMergeIntoFastForward(
       refused: l10n.t("'{0}' is checked out now, so moving it back here would leave its files behind. Nothing was changed.", name),
     };
   }
+  // A rebase of it stopped in another worktree has HEAD detached there, so the
+  // check above misses it — and moving the branch under that rebase makes its
+  // --continue fail to update the branch, leaving the rebased commits on no
+  // branch. The fast-forward refuses this too (rebasingIn).
+  const rebasing = await rebasingIn(proc, target, run);
+  if (rebasing) {
+    return {
+      ok: false,
+      stderr: "",
+      refused: l10n.t("'{0}' is being rebased in the worktree at {1}, so it was not moved back. Nothing was changed.", name, rebasing),
+    };
+  }
   const r = await proc.run(["update-ref", "-m", "GitStudio: undo merge (fast-forward)", target, was, now], run);
   return { ok: r.code === 0, stderr: r.stderr };
 }

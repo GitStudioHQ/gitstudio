@@ -10,6 +10,7 @@ import {
   mergeIntoQuestion,
   planMergeInto,
   runMergeIntoFastForward,
+  undoMergeIntoFastForward,
   type MergeIntoPlan,
 } from "../src/mergeInto";
 import { removeTempRepo } from "./tmpRepo";
@@ -229,6 +230,35 @@ test("a target being rebased — in another worktree, where %(worktreepath) miss
   const p = await planMergeInto(f.ctx.process, "refs/heads/feature", "refs/heads/env/prod");
   assert.ok(isMergeIntoRefusal(p));
   assert.match(p.refused, /^'env\/prod' is being rebased in the worktree at .+\. Finish or abort that rebase, then merge into it\.$/);
+});
+
+test("undo refuses to move a branch back while another worktree is rebasing it", async () => {
+  const f = fixture();
+  f.git("branch", "-q", "env/prod", "main");
+  const p = await plan(f, "refs/heads/feature", "refs/heads/env/prod");
+  assert.equal(p.kind, "fast-forward");
+  const r = await runMergeIntoFastForward(f.ctx.process, p);
+  assert.equal(r.ok, true, r.stderr);
+  const after = f.git("rev-parse", "refs/heads/env/prod").trim();
+  // Another worktree starts a rebase of the moved branch and stops (HEAD detached there).
+  const wt = join(scratch, `wt-${++seq}`);
+  f.git("worktree", "add", "-q", wt, "env/prod");
+  const w = (...args: string[]): string => execFileSync("git", ["-C", wt, ...args], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
+  writeFileSync(join(wt, "p.txt"), "prod's own\n");
+  w("add", ".");
+  w("commit", "-qm", "prod's own");
+  const tip = w("rev-parse", "HEAD");
+  try {
+    w("rebase", "-q", "--exec", "false", "main");
+  } catch {
+    /* stopped at the failing exec, as meant */
+  }
+  assert.equal(w("rev-parse", "--abbrev-ref", "HEAD"), "HEAD", "detached, mid-rebase");
+  const u = await undoMergeIntoFastForward(f.ctx.process, "refs/heads/env/prod", p.targetSha, tip);
+  assert.equal(u.ok, false);
+  assert.match(u.refused ?? "", /^'env\/prod' is being rebased in the worktree at .+, so it was not moved back\. Nothing was changed\.$/);
+  assert.equal(f.git("rev-parse", "refs/heads/env/prod").trim(), tip, "the branch stays where the rebase expects it");
+  assert.notEqual(tip, after);
 });
 
 test("the compare-and-swap: a target that moved while the question was open is left alone", async () => {

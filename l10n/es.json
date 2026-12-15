@@ -171,6 +171,7 @@
  "'{0}' has the only copy of its commits, so Undo won't delete it. Nothing was changed.": "'{0}' tiene la única copia de sus commits, así que Deshacer no la eliminará. No se cambió nada.",
  "'{0}' is": "'{0}' está",
  "'{0}' is back where it was, but your uncommitted changes couldn't be put back ({1}). They are kept in {2} — `git stash apply {2}` brings them back.": "'{0}' está de nuevo donde estaba, pero tus cambios sin confirmar no se pudieron restaurar ({1}). Se conservan en {2} — `git stash apply {2}` los recupera.",
+ "'{0}' is being rebased in the worktree at {1}, so it was not moved back. Nothing was changed.": "'{0}' se está rebasando en el worktree de {1}, así que no se ha devuelto. No se ha cambiado nada.",
  "'{0}' is being rebased in the worktree at {1}. Finish or abort that rebase, then merge into it.": "'{0}' se está rebasando en el worktree de {1}. Termina o aborta ese rebase y luego fusiona en ella.",
  "'{0}' is checked out in another worktree, at {1}, so this one can't switch back to it.": "'{0}' está en uso en otro worktree, en {1}, así que este no puede volver a ella.",
  "'{0}' is checked out in another worktree, at {1}. Reset it there, or check out another branch in that worktree first.": "'{0}' está en uso en otro worktree, en {1}. Restablécela ahí, o cambia primero a otra rama en ese worktree.",

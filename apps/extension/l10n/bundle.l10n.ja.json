@@ -134,6 +134,7 @@
  "'{0}' has no upstream to pull from.": "'{0}' にはプル元のアップストリームがありません。",
  "'{0}' has the only copy of its commits, so Undo won't delete it. Nothing was changed.": "'{0}' はそのコミットの唯一のコピーを持っているため、元に戻す操作では削除されません。何も変更されていません。",
  "'{0}' is": "'{0}' は",
+ "'{0}' is being rebased in the worktree at {1}, so it was not moved back. Nothing was changed.": "'{0}' は {1} のワークツリーでリベース中のため、元に戻しませんでした。何も変更されていません。",
  "'{0}' is being rebased in the worktree at {1}. Finish or abort that rebase, then merge into it.": "'{0}' は {1} のワークツリーでリベース中です。そのリベースを完了または中止してから、マージしてください。",
  "'{0}' is checked out in another worktree, at {1}, so this one can't switch back to it.": "'{0}' は別のワークツリー（{1}）でチェックアウトされているため、ここでは切り替えられません。",
  "'{0}' is checked out in another worktree, at {1}. Reset it there, or check out another branch in that worktree first.": "'{0}' は別のワークツリー（{1}）でチェックアウトされています。そこでリセットするか、先にそのワークツリーで別のブランチをチェックアウトしてください。",
