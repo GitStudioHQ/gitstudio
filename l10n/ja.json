@@ -3363,6 +3363,7 @@
  "Push tag": "タグをプッシュ",
  "Push tag {0} to the remote": "タグ {0} をリモートにプッシュ",
  "Push these commits to the upstream": "これらのコミットをアップストリームにプッシュ",
+ "Push this branch of {0} to its remote": "{0} のこのブランチをリモートにプッシュ",
  "Push to": "プッシュ先",
  "Push to another remote": "別のリモートにプッシュ",
  "Push to the upstream branch?": "アップストリームブランチにプッシュしますか?",

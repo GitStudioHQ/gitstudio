@@ -3363,6 +3363,7 @@
  "Push tag": "Pousser l'étiquette",
  "Push tag {0} to the remote": "Pousser l'étiquette {0} vers le dépôt distant",
  "Push these commits to the upstream": "Pousser ces commits vers l'amont",
+ "Push this branch of {0} to its remote": "Pousser cette branche de {0} vers son dépôt distant",
  "Push to": "Pousser vers",
  "Push to another remote": "Pousser vers un autre dépôt distant",
  "Push to the upstream branch?": "Pousser vers la branche amont ?",

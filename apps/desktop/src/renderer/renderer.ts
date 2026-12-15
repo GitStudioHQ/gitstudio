@@ -2191,8 +2191,10 @@ class App {
       return;
     }
     if (gen !== this.routeGen) return;
-    // The branch list and toolbar read upstream counts through different channels.
-    await this.updateSync(0).catch(() => {});
+    // The branch list and toolbar read upstream counts through different
+    // channels: refresh the toolbar's too, but alongside the list — the rows
+    // do not need its answer, so their first paint must not wait for git.
+    void this.updateSync(0).catch(() => {});
     if (gen !== this.routeGen) return;
     // Stashes join the ref manager: they're refs too, and this is the only
     // browsable surface they have.
@@ -2719,7 +2721,7 @@ class App {
       if (live !== this.routeGen) return;
       await this.refreshRefs();
       locals = await gget("branches:list", undefined);
-      await this.updateSync(0).catch(() => {});
+      void this.updateSync(0).catch(() => {});
       try {
         stashes = await host.invoke("stash:list", undefined);
         stashFailed = false;
@@ -9422,7 +9424,7 @@ class App {
         : l10n.t("Pull into {0}", where);
       const pushTitle = s?.ahead
         ? l10n.t("Push {0} from {1} to {2}", plural(s.ahead, "commit"), where, String(s.upstream))
-        : l10n.t("Push");
+        : l10n.t("Push this branch of {0} to its remote", where);
       if (expanded) {
         wrap.classList.remove("has-action");
         set("cloud", l10n.t("Publish"), publishTitle, "publish", !!s?.branch && s.noUpstream);

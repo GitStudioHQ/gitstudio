@@ -3363,6 +3363,7 @@
  "Push tag": "Etiketi gönder",
  "Push tag {0} to the remote": "{0} etiketini uzak konuma gönder",
  "Push these commits to the upstream": "Bu işlemeleri üst akışa gönder",
+ "Push this branch of {0} to its remote": "{0}'ın bu dalını kendi uzak konumuna gönder",
  "Push to": "Şuna gönder",
  "Push to another remote": "Başka bir uzak konuma gönder",
  "Push to the upstream branch?": "Üst akış dalına gönderilsin mi?",
