@@ -51,6 +51,7 @@ interface TopTabDesc {
 }
 
 export interface TerminalDockOptions {
+  onViewResize?: () => void;
   /** Start expanded vs collapsed-to-footer. */
   expanded: boolean;
   /** Body height in px when expanded. */
@@ -103,7 +104,10 @@ export class TerminalDock {
       height: opts.height,
       minHeight: 120,
       label: l10n.t("Panel"),
-      onResize: () => this.layoutActive(),
+      onResize: () => {
+        this.layoutActive();
+        opts.onViewResize?.();
+      },
       onToggle: (collapsed) => {
         if (!collapsed) {
           // Remember where the keyboard WAS before the dock takes it.

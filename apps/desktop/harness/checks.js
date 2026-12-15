@@ -2630,25 +2630,42 @@
       c.eq(JSON.stringify(dock?.payload), JSON.stringify({ variant: "dark", style: "neon" }), "the Dock was told Neon at launch");
     },
 
-    // The dock is an overlay footer: it does not shrink the scrollers above it,
-    // so long views add `--dock-reserve` to their bottom padding to clear it.
-    // Every path that changes the dock's height must republish that value —
-    // collapse, the keyboard resizer, setHeight, reclamp all did, and the
-    // POINTER DRAG did not, so dragging the dock taller put the end of every
-    // long list back underneath it.
-    "the-dock-reserve-tracks-the-dock": async (f) => {
+    "the-dock-fits-its-host": async (f) => {
+      const c = check(f);
+      const host = $(".main-stack");
+      const grip = $(".dock-resizer");
+      const body = $(".dock-body");
+      const checkFit = () => {
+        c.ok($(".dock-mount").getBoundingClientRect().bottom <= host.getBoundingClientRect().bottom + 1,
+          "the terminal ends inside the host");
+        c.ok(host.querySelector(".view-host").clientHeight >= Math.floor(host.clientHeight / 10),
+          "the view retains a tenth of the host");
+      };
+      grip.dispatchEvent(new KeyboardEvent("keydown", { key: "End", bubbles: true }));
+      await settle(250);
+      c.ok(body.clientHeight > host.clientHeight * 0.75, "End expands the dock");
+      checkFit();
+
+      const before = body.clientHeight;
+      host.style.maxHeight = `${host.clientHeight - 100}px`;
+      window.dispatchEvent(new Event("resize"));
+      await settle(300);
+      c.ok(body.clientHeight < before, "the dock shrinks with its host");
+      checkFit();
+    },
+
+    // Resizing changes the view height and the viewport offset used by graph menus.
+    "the-view-resizes-with-the-dock": async (f) => {
       const c = check(f);
       const host = $(".main-stack");
       c.ok(!!host, "the dock's host is present");
       const body = $(".dock-body");
       c.ok(!!body, "the dock is open");
       if (!host || !body) return;
-      const read = () => parseFloat(getComputedStyle(host).getPropertyValue("--dock-reserve")) || 0;
-      const before = read();
-      c.ok(before > 0, `an open dock reserves space (${before}px)`);
+      const before = body.clientHeight;
 
       // Drag the top edge upward — the same path a pointer takes.
-      const grip = $(".dock-resizer, .dock-grip, [class*=resizer]");
+      const grip = $(".dock-resizer");
       c.ok(!!grip, "the dock offers a resize grip");
       if (!grip) return;
       const at = grip.getBoundingClientRect();
@@ -2658,12 +2675,25 @@
       window.dispatchEvent(new PointerEvent("pointerup", { ...opts, clientY: at.top - 120 }));
       await settle(250);
 
-      const after = read();
-      const h = parseFloat(getComputedStyle(body).height) || 0;
-      c.ok(
-        Math.abs(after - h) < 2,
-        `the reserve follows the drag (reserve ${Math.round(after)}px vs dock ${Math.round(h)}px)`,
-      );
+      const view = host.querySelector(".view-host");
+      const dock = host.querySelector(".dock-mount");
+      const expanded = view.clientHeight;
+      c.ok(Math.abs(view.getBoundingClientRect().bottom - dock.getBoundingClientRect().top) < 2,
+        "the view ends at the resized dock");
+      const panes = [...view.querySelectorAll(":scope > *, .dc-lists, .diff-surface, .list-body, .monaco-editor, gitstudio-graph")]
+        .filter((pane) => pane.clientHeight > 0);
+      c.ok(panes.length > 0, "the center view has visible content");
+      for (const pane of panes) {
+        c.ok(pane.getBoundingClientRect().bottom <= dock.getBoundingClientRect().top + 1,
+          `${pane.className} stays above the dock after resizing`);
+      }
+      dock.querySelector(".dock-chevron").click();
+      await settle(250);
+      c.ok(view.clientHeight > expanded, "collapsing restores the view height");
+      dock.querySelector(".dock-chevron").click();
+      await settle(250);
+      c.eq(view.clientHeight, expanded, "reopening restores the split");
+      c.ok(body.clientHeight > before, "the drag enlarged the dock");
     },
 
     "row-meta-columns-align": (f) => {
@@ -8290,16 +8320,6 @@
       }
     },
 
-    /**
-     * Every long scroller clears the dock.
-     *
-     * The dock's body FLOATS in `.dock-overlay` — absolute, bottom: 0 — so
-     * opening it never reflows the view above, which means it COVERS the bottom
-     * of whatever is behind it. `--dock-reserve` exists for exactly that, and
-     * three scrollers already added it; `.det-scroll` did not, so with the dock
-     * open the last screenful of EVERY detail page — issues, pull requests,
-     * releases, commits, the log — could not be brought into view at all.
-     */
     "a-detail-page-clears-the-dock": async (f) => {
       const c = check(f);
       const mount = $(".dock-mount");
@@ -8308,16 +8328,12 @@
       if (!mount || !sc) return;
       c.eq(getComputedStyle(sc).paddingBottom, "0px", "collapsed, it reserves nothing");
 
-      // The dock publishes its height on its host; simulate it being open.
-      const host = mount.parentElement;
-      host.style.setProperty("--dock-reserve", "240px");
+      const before = sc.clientHeight;
+      $(".dock-chevron").click();
       await settle(250);
-      c.eq(
-        getComputedStyle(sc).paddingBottom,
-        "240px",
-        "open, the page reserves room so its last screenful can be scrolled clear",
-      );
-      host.style.removeProperty("--dock-reserve");
+      c.ok(sc.clientHeight < before, "opening the dock shrinks the detail scroller");
+      c.ok(sc.getBoundingClientRect().bottom <= mount.getBoundingClientRect().top + 1,
+        "the detail scroller ends above the dock");
     },
 
     /**
@@ -11852,17 +11868,6 @@
       c.eq(p?.refKind, "remote", "…so the main process creates or switches to the local branch");
     },
 
-    /**
-     * The Branches picker clears the terminal dock.
-     *
-     * The dock is an overlay footer — it shrinks nothing above it — and the
-     * picker was sized to the viewport, which is the whole window here, so
-     * with the dock expanded its tail (the Tags group, the "N of M ticked"
-     * hint) sat under the terminal: those rows hit-tested to xterm. The dock
-     * publishes its height as `--dock-reserve`, custom properties inherit
-     * through the shadow boundary, and the picker measures the room it
-     * really has. Driven with the dock dragged taller, the way it gets there.
-     */
     "the-branch-picker-clears-the-dock": async (f) => {
       const c = check(f);
       await settle(600);
@@ -11872,10 +11877,6 @@
       const body = $(".dock-body");
       c.ok(!!body, "the dock is expanded");
       if (!sr || !body) return;
-      // Drag the top edge up a little — through the pointer path, so the
-      // reserve is republished the way a real drag republishes it. The window
-      // is 700px tall here: with the dock at its default the old shell already
-      // ran 190px under it; 60px more leaves the list less than its floor.
       const grip = $(".dock-resizer");
       c.ok(!!grip, "the dock offers a resize grip");
       if (!grip) return;
@@ -11886,8 +11887,7 @@
       window.dispatchEvent(new PointerEvent("pointerup", { ...opts, clientY: at.top - 60 }));
       await settle(300);
       const overlayTop = $(".dock-overlay").getBoundingClientRect().top;
-      const reserve = parseFloat(getComputedStyle($(".main-stack")).getPropertyValue("--dock-reserve")) || 0;
-      c.ok(reserve > 300, `the dock is tall enough to be in the way (${Math.round(reserve)}px)`);
+      c.ok(body.clientHeight > 300, "the dock occupies over 300px");
 
       sr.querySelector(".gh-branches")?.click();
       await settle(400);
@@ -15333,12 +15333,6 @@
       );
     },
 
-    // An open dock OVERLAYS the view area and publishes its height as
-    // `--dock-reserve`. Two surfaces ignored it: the Rebase footer, which is
-    // `position: sticky; bottom: 0`, and the Assistant's composer. The Start
-    // button, the rebase preview, the composer and every quick action sat
-    // behind an open terminal, with no scroll that reached them and no dock
-    // size that revealed them.
     "an-open-dock-does-not-bury-a-footer": async (f) => {
       const c = check(f);
       const chev = $(".dock-chevron");
@@ -15347,13 +15341,7 @@
       chev.click();
       await settle(900);
 
-      // Published on the dock's HOST, which is the main stack — not on :root.
-      const host = $(".main-stack");
-      c.ok(!!host, "the dock's host is present");
-      if (!host) return;
-      const reserve =
-        parseFloat(getComputedStyle(host).getPropertyValue("--dock-reserve")) || 0;
-      c.ok(reserve > 40, `the dock reserves real space (${reserve}px)`);
+      c.ok($(".dock-body").clientHeight > 40, "the dock is expanded");
 
       const foot = $(".rb-foot");
       c.ok(!!foot, "the Rebase view has its footer");
