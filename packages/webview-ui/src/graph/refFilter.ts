@@ -246,3 +246,15 @@ export function chipMerge(
   if (current && chip.kind === "head" && chip.name === current) return undefined;
   return { label: l10n.t("Merge '{0}' into {1}", chip.name, current || "HEAD"), icon: "git-merge" };
 }
+
+/**
+ * The "Merge <ref> into…" a chip's own menu offers (issue #173): the ref —
+ * a local branch, the current one included, a remote branch or a tag —
+ * merged into a local branch the host asks for, checked out or not.
+ * Undefined for a remote's HEAD pointer (a copy of its default branch, which
+ * has its own chip) and a chip with no commit.
+ */
+export function chipMergeInto(chip: { name: string; kind: WireRef["kind"]; sha: string }): { label: string; icon: string } | undefined {
+  if (!chip.sha || chip.name.endsWith("/HEAD")) return undefined;
+  return { label: l10n.t("Merge '{0}' into…", chip.name), icon: "git-merge" };
+}

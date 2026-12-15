@@ -135,6 +135,7 @@ import { dropCommitFlow } from "./dropCommit";
 import { runManyAction } from "./multiCommit";
 import { askPullMode, pullWithChoice, pullVerdict, type PullOutcome, type PullVerdict } from "./pullFlow";
 import { resetItemLabel, resetToUpstream } from "./resetToUpstream";
+import { mergeInto, mergeIntoItemLabel } from "./mergeIntoFlow";
 import { installInTheWayAsker } from "./inTheWayAsk";
 import { installMergeSideAsker } from "./mergeSideAsk";
 import { refCheckoutRequest, refDisplay, type RowRef } from "./refMenuItems";
@@ -2949,6 +2950,9 @@ class App {
     return [
       { label: l10n.t("Compare with {0}", short), icon: "git-compare", onClick: () => this.compareWithRef(r.name) },
       { label: l10n.t("View in Commits"), icon: "git-commit", onClick: () => this.routeView("graph", false, { sha: r.sha }) },
+      // Into ANY local branch (#173): "pull main into a feature branch"
+      // straight from origin/main. in-the-way-reviewed: mergeIntoFlow says nothing on `cancelled`.
+      { label: mergeIntoItemLabel(r.name), icon: "git-merge", onClick: () => void this.mergeIntoFlow(r.fullName) },
       { separator: true },
       { label: l10n.t("Copy name"), icon: "copy", onClick: () => void copyText(r.name, l10n.t("Copied “{0}”.", r.name)) },
     ];
@@ -2962,6 +2966,8 @@ class App {
       { label: l10n.t("Compare with {0}", r.name), icon: "git-compare", onClick: () => this.compareWithRef(r.name) },
       // in-the-way-reviewed: mergeRefIntoCurrent says nothing on `cancelled`.
       { label: l10n.t("Merge {0} into current", tagName(r)), icon: "git-merge", onClick: () => void this.mergeRefIntoCurrent(r.fullName) },
+      // in-the-way-reviewed: mergeIntoFlow says nothing on `cancelled`.
+      { label: mergeIntoItemLabel(tagName(r)), icon: "git-merge", onClick: () => void this.mergeIntoFlow(r.fullName) },
       { separator: true },
       { label: l10n.t("Copy name"), icon: "copy", onClick: () => void copyText(r.name, l10n.t("Copied “{0}”.", r.name)) },
       { separator: true },
@@ -4257,6 +4263,17 @@ class App {
         // By FULL name, and recorded as "Merge branch '<bn>'" (BranchOps).
         onClick: () => void run(l10n.t("merge {0}", bn), host.invoke("branch:merge", { fullName: b.fullName })),
       });
+    }
+    // Into ANY local branch (#173) — the current one too, as what is merged:
+    // "Merge main into…" a feature branch, or into an environment's branch,
+    // without switching to it first.
+    items.push({
+      label: mergeIntoItemLabel(bn),
+      icon: "git-merge",
+      // in-the-way-reviewed: mergeIntoFlow says nothing on `cancelled`.
+      onClick: () => void this.mergeIntoFlow(b.fullName),
+    });
+    if (!b.current) {
       items.push({
         label: l10n.t("Rebase current onto {0}…", bn),
         icon: "git-pull-request",
@@ -4282,8 +4299,8 @@ class App {
             await run(l10n.t("rebase onto {0}", bn), host.invoke("branch:rebase", { fullName: b.fullName }));
           })(),
       });
-      items.push({ separator: true });
     }
+    items.push({ separator: true });
     items.push({
       label: l10n.t("Copy branch name"),
       icon: "copy",
@@ -4657,6 +4674,77 @@ class App {
     if (this.graph && this.currentView === "graph") await this.graph.reload();
   }
 
+  /**
+   * "Merge <ref> into…" (#173) — from a branch's, a remote branch's or a
+   * tag's ⋯ menu, or a graph chip's: merge it into ANY local branch. The
+   * steps are mergeIntoFlow.ts's; this is where they meet the screen — the
+   * picker, the confirm, the doors, and what is said after.
+   */
+  private async mergeIntoFlow(source: string): Promise<void> {
+    const root = this.currentRepo?.root;
+    if (!root) return;
+    closeMenu();
+    const stillHere = this.whileThisRepo();
+    const out = await mergeInto(source, {
+      refs: this.refs,
+      choose: (q) => promptChoice({ ...q, holdWhile: stillHere }),
+      plan: (src, target) => host.invoke("branch:mergeIntoPlan", { source: src, target }),
+      ask: (q) => confirmDialog({ ...q, holdWhile: stillHere }),
+      fastForward: (p) => host.invoke("branch:mergeInto", { root, source: p.source, target: p.target, from: p.from, to: p.to }),
+      checkout: (fullName) => this.checkoutRef(fullName),
+      // in-the-way-reviewed: mergeInto (mergeIntoFlow.ts) reads `cancelled`
+      // and says nothing on it.
+      merge: (fullName) => host.invoke("branch:merge", { fullName }),
+      stillHere,
+    });
+    switch (out.kind) {
+      case "cancelled":
+        break;
+      case "current":
+        // The ordinary merge: its own question, its own door.
+        await this.mergeRefIntoCurrent(out.source);
+        return;
+      case "said":
+        toast(cleanErr(out.message) || out.message, out.tone);
+        break;
+      case "fastForwarded": {
+        const { plan } = out;
+        didUndoable(out.message, {
+          label: l10n.t("Put {0} back", plan.targetName),
+          undo: async () => {
+            const back = await host.invoke("branch:mergeIntoUndo", { root, fullName: plan.target, was: plan.from, now: plan.to });
+            if (!back.ok) {
+              const why = back.message ?? l10n.t("Couldn't put {0} back.", plan.targetName);
+              return back.expected ? { info: why } : why;
+            }
+            bust();
+            return undefined;
+          },
+          after: () => this.refreshAfterBranchChange(),
+        });
+        break;
+      }
+      case "merged": {
+        const back = out.back;
+        toast(
+          out.message,
+          "success",
+          undefined,
+          back
+            ? {
+                label: l10n.t("Switch back to '{0}'", back.name),
+                onClick: () => void this.checkoutRef(back.fullName),
+              }
+            : undefined,
+        );
+        break;
+      }
+    }
+    bust();
+    await this.refreshAfterBranchChange();
+    if (this.graph && this.currentView === "graph") await this.graph.reload();
+  }
+
   /** Whatever was showing the branch state, redrawn. Shared by every branch
    *  mutation so they cannot drift into refreshing different things. */
   private async refreshAfterBranchChange(): Promise<void> {
@@ -4975,13 +5063,14 @@ class App {
    * `git checkout heads/release` detached HEAD here too. The request is built
    * by refCheckoutRequest, the one builder every door uses.
    */
-  private async checkoutRef(fullName: string, btn?: HTMLElement): Promise<void> {
+  /** True when it checked `fullName` out — "Merge into…" goes on to merge there (#173). */
+  private async checkoutRef(fullName: string, btn?: HTMLElement): Promise<boolean> {
     const ref = refDisplay(fullName);
     // Checking out is the slowest thing this list does — it rewrites the working
     // tree — and it used to show nothing at all while it ran, so the row looked
     // like it had ignored the click.
     const b = btn as HTMLButtonElement | undefined;
-    if (b?.disabled) return;
+    if (b?.disabled) return false;
     const label = b?.textContent ?? "";
     if (b) {
       b.disabled = true;
@@ -5000,12 +5089,12 @@ class App {
     } catch (e) {
       restore();
       toast(cleanErr(e) || l10n.t("Couldn't check out."), "error");
-      return;
+      return false;
     }
     restore();
     // Uncommitted changes in the switch's way were asked about (Stash & Retry
     // or Cancel — bridge.ts), and the user cancelled: nothing ran.
-    if (result?.cancelled) return;
+    if (result?.cancelled) return false;
     // On failure HEAD didn't move — surface the reason and DON'T refresh as if
     // it succeeded (which made the UI look like the branch was checked out
     // when it wasn't). A refusal that is the user's state (`expected`) is said
@@ -5017,9 +5106,9 @@ class App {
     // the click simply did nothing.
     if (!result?.ok) {
       // A branch named like an option: say why, and offer the rename.
-      if (explainRefusedCheckout(result, () => this.refreshAfterBranchChange())) return;
+      if (explainRefusedCheckout(result, () => this.refreshAfterBranchChange())) return false;
       toast(result?.message || l10n.t("Couldn't check out."), result?.expected ? "info" : "error");
-      return;
+      return false;
     }
     toast(l10n.t("Checked out {0}.", ref), "success");
     bust(); // checkout moves HEAD: refs/branches/status/graph/tree all change
@@ -5027,6 +5116,7 @@ class App {
     if (this.currentView === "branches") {
       void this.showBranchesView();
     }
+    return true;
   }
 
   // ── Compare view (base…head, GitHub-style: commits | files master/detail) ────
@@ -9322,6 +9412,8 @@ class App {
         }),
       // The chip menu's "Merge <ref> into <current>" (issue #141).
       onMergeRef: (fullName) => void this.mergeRefIntoCurrent(fullName),
+      // The chip menu's "Merge <ref> into…" (issue #173).
+      onMergeRefInto: (fullName) => void this.mergeIntoFlow(fullName),
       // Show the pane again WITHOUT re-selecting: selectCommit() would call
       // closeGraphDiff() and dispose a diff the user still has open.
       onShowDetails: () => this.setGraphDetailsVisible(true),

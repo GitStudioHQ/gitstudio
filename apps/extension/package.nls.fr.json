@@ -54,6 +54,7 @@
   "command.gitstudio.branch.createWorktree.title": "Nouvelle arborescence de travail depuis cette branche…",
   "command.gitstudio.branch.delete.title": "Supprimer la branche",
   "command.gitstudio.branch.merge.title": "Fusionner dans la branche actuelle",
+  "command.gitstudio.branch.mergeInto.title": "Fusionner la branche dans…",
   "command.gitstudio.branch.new.title": "Nouvelle branche depuis ici…",
   "command.gitstudio.branch.push.title": "Pousser / publier la branche",
   "command.gitstudio.branch.rebase.title": "Rebaser la branche actuelle sur celle-ci",

@@ -54,6 +54,7 @@
   "command.gitstudio.branch.createWorktree.title": "从此分支新建工作树…",
   "command.gitstudio.branch.delete.title": "删除分支",
   "command.gitstudio.branch.merge.title": "合并到当前分支",
+  "command.gitstudio.branch.mergeInto.title": "将分支合并到…",
   "command.gitstudio.branch.new.title": "从此处新建分支…",
   "command.gitstudio.branch.push.title": "推送 / 发布分支",
   "command.gitstudio.branch.rebase.title": "将当前分支变基到此分支",

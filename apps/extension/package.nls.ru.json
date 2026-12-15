@@ -54,6 +54,7 @@
   "command.gitstudio.branch.createWorktree.title": "Новый рабочий каталог из этой ветки…",
   "command.gitstudio.branch.delete.title": "Удалить ветку",
   "command.gitstudio.branch.merge.title": "Слить в текущую",
+  "command.gitstudio.branch.mergeInto.title": "Слить ветку в…",
   "command.gitstudio.branch.new.title": "Новая ветка отсюда…",
   "command.gitstudio.branch.push.title": "Отправить / опубликовать ветку",
   "command.gitstudio.branch.rebase.title": "Перебазировать текущую на эту",

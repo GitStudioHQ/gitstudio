@@ -62,6 +62,7 @@ import {
   addRefs,
   chipCheckout,
   chipMerge,
+  chipMergeInto,
   groupRefs,
   presetFilter,
   presetUnavailable,
@@ -308,7 +309,8 @@ export type GraphAction =
   | { type: "checkoutRef"; sha: string; name: string; kind: WireRef["kind"]; fullName: string }
   /** "Merge <ref> into <current>" from a chip's own menu (issue #141) — the
    *  host asks first, then merges `fullName` as its branch menus do. */
-  | { type: "mergeRef"; sha: string; name: string; kind: WireRef["kind"]; fullName: string };
+  | { type: "mergeRef"; sha: string; name: string; kind: WireRef["kind"]; fullName: string }
+  | { type: "mergeRefInto"; sha: string; name: string; kind: WireRef["kind"]; fullName: string };
 
 /** One item in the in-graph commit actions popover (from the host). */
 export interface CommitMenuItem {
@@ -4702,7 +4704,7 @@ export class CommitGraph extends LitElement {
   }
 
   /** A ref chip's menu: show only it, add it to / remove it from the filter,
-   *  check it out, and merge it into the current branch. */
+   *  check it out, merge it into the current branch, or into any branch. */
   private renderChipMenu() {
     const m = this.chipMenu;
     if (!m) return nothing;
@@ -4724,6 +4726,7 @@ export class CommitGraph extends LitElement {
     const title = refDisplayName(known ? m.refs[0] : m.fullName || m.name);
     const checkout = known ? chipCheckout({ ...m, name: title }) : undefined;
     const merge = known ? chipMerge({ ...m, name: title }, this.currentBranchName()) : undefined;
+    const mergeInto = known ? chipMergeInto({ ...m, name: title }) : undefined;
     return html`<div
       class="gh-pop gh-ctx gh-chip-menu"
       role="menu"
@@ -4796,6 +4799,21 @@ export class CommitGraph extends LitElement {
             >
               <span class="codicon codicon-${merge.icon}" aria-hidden="true"></span>
               <span class="lbl">${merge.label}</span>
+            </button>`
+        : nothing}
+      ${mergeInto
+        ? html`${checkout || merge ? nothing : html`<div class="gh-pop-sep"></div>`}
+            <button
+              class="gh-menuitem"
+              role="menuitem"
+              data-chip-action="mergeInto"
+              @click=${() => {
+                this.chipMenu = null;
+                this.onAction({ type: "mergeRefInto", sha: m.sha, name: m.name, kind: m.kind, fullName: m.refs[0] });
+              }}
+            >
+              <span class="codicon codicon-${mergeInto.icon}" aria-hidden="true"></span>
+              <span class="lbl">${mergeInto.label}</span>
             </button>`
         : nothing}
       ${known

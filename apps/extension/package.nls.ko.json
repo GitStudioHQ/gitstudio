@@ -54,6 +54,7 @@
   "command.gitstudio.branch.createWorktree.title": "이 브랜치로 새 작업 폴더 만들기…",
   "command.gitstudio.branch.delete.title": "브랜치 삭제",
   "command.gitstudio.branch.merge.title": "현재 브랜치에 병합",
+  "command.gitstudio.branch.mergeInto.title": "브랜치를 다음에 병합…",
   "command.gitstudio.branch.new.title": "여기서 새 브랜치 만들기…",
   "command.gitstudio.branch.push.title": "브랜치 푸시 / 게시",
   "command.gitstudio.branch.rebase.title": "현재 브랜치를 이 브랜치에 리베이스",

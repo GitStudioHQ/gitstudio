@@ -550,6 +550,61 @@ export interface BranchResetUndoRequest {
   current: boolean;
 }
 
+/**
+ * "Merge <source> into…" (#173): what merging `source` (a branch, a remote
+ * branch or a tag, by full name) into the local branch `target` would be —
+ * git-service's planMergeInto, with the words git-service's
+ * mergeIntoQuestion gives it, so both products say the same.
+ */
+export interface MergeIntoPlanResult {
+  ok: boolean;
+  message?: string;
+  expected?: boolean;
+  plan?: MergeIntoWire;
+}
+
+export interface MergeIntoWire {
+  /**
+   * current        — the target is checked out here: the merge-into-current door.
+   * up-to-date     — nothing to merge; `message` says so.
+   * elsewhere      — checked out in another worktree; `message` says where.
+   * fast-forward   — asked (`title`, `message`, `confirmLabel`), then branch:mergeInto.
+   * needs-checkout — asked, then the checkout door and the merge door.
+   */
+  kind: "current" | "up-to-date" | "elsewhere" | "fast-forward" | "needs-checkout";
+  source: string;
+  sourceName: string;
+  target: string;
+  targetName: string;
+  /** The target's tip now, and the commit the source names: a fast-forward
+   *  runs only against exactly these. */
+  from: string;
+  to: string;
+  /** HEAD's branch here, by full name; "" when detached. */
+  head: string;
+  title?: string;
+  message?: string;
+  confirmLabel?: string;
+}
+
+/** Fast-forward `target` to `to`, only while it is still at `from`. */
+export interface MergeIntoRequest {
+  /** The repository the plan was read in; refused in any other. */
+  root: string;
+  source: string;
+  target: string;
+  from: string;
+  to: string;
+}
+
+/** Put a fast-forward back: `fullName` to `was`, only while it is still at `now`. */
+export interface MergeIntoUndoRequest {
+  root: string;
+  fullName: string;
+  was: string;
+  now: string;
+}
+
 /** See CommitActionResult.inTheWay. */
 export interface InTheWayInfo {
   kind: "cherry-pick" | "revert" | "merge" | "rebase" | "checkout" | "stash" | "pull";
@@ -2481,6 +2536,15 @@ export interface IpcChannels {
   "branch:resetToUpstream": [BranchResetRequest, BranchResetResult];
   /** Undo a reset to upstream (the tip, and any discarded changes). */
   "branch:resetUndo": [BranchResetUndoRequest, CommitActionResult];
+  /** "Merge <source> into…" (#173): plan merging a branch, remote branch or
+   *  tag into any local branch. Reads only. */
+  "branch:mergeIntoPlan": [{ source: string; target: string }, MergeIntoPlanResult];
+  /** Fast-forward a local branch that is not checked out to the source —
+   *  `update-ref` compare-and-swap, no checkout. A merge that needs a merge
+   *  commit is not this: the renderer runs the checkout and merge doors. */
+  "branch:mergeInto": [MergeIntoRequest, CommitActionResult];
+  /** Undo that fast-forward, only while the branch is where it left it. */
+  "branch:mergeIntoUndo": [MergeIntoUndoRequest, CommitActionResult];
   // ── Compare (base…head) ──
   "compare:refs": [{ base: string; head: string; mode?: CompareMode }, CompareResult | undefined];
   /**

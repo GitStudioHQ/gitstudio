@@ -58,6 +58,7 @@ import {
   addRefs,
   chipCheckout,
   chipMerge,
+  chipMergeInto,
   groupRefs,
   presetFilter,
   presetUnavailable,
@@ -137,7 +138,8 @@ export type RailAction =
   | { type: "checkoutRef"; sha: string; name: string; kind: WireRef["kind"]; fullName: string }
   /** "Merge <ref> into <current>" from a chip's own menu (issue #141) — the
    *  host asks first, then merges `fullName` as its branch menus do. */
-  | { type: "mergeRef"; sha: string; name: string; kind: WireRef["kind"]; fullName: string };
+  | { type: "mergeRef"; sha: string; name: string; kind: WireRef["kind"]; fullName: string }
+  | { type: "mergeRefInto"; sha: string; name: string; kind: WireRef["kind"]; fullName: string };
 
 /** One item in the commit actions popover (host-built, same as the graph's). */
 export interface RailMenuItem {
@@ -2397,6 +2399,7 @@ export class CommitRail extends LitElement {
     const checkout = known ? chipCheckout({ ...m, name: title }) : undefined;
     const cur = this.refList.find((r) => r.kind === "head" && r.isCurrent);
     const merge = known ? chipMerge({ ...m, name: title }, cur ? refDisplayName(cur.fullName) : "") : undefined;
+    const mergeInto = known ? chipMergeInto({ ...m, name: title }) : undefined;
     return html`
       <div
         class="pop chipmenu"
@@ -2469,6 +2472,23 @@ export class CommitRail extends LitElement {
               >
                 <span class="codicon codicon-${merge.icon}"></span>
                 <span class="nm">${merge.label}</span>
+              </button>
+            `
+          : nothing}
+        ${mergeInto
+          ? html`
+              ${checkout || merge ? nothing : html`<div class="sep" role="separator"></div>`}
+              <button
+                class="mi"
+                role="menuitem"
+                data-chip-action="mergeInto"
+                @click=${() => {
+                  this.chipMenu = null;
+                  this.onAction({ type: "mergeRefInto", sha: m.sha, name: m.name, kind: m.kind, fullName: m.refs[0] });
+                }}
+              >
+                <span class="codicon codicon-${mergeInto.icon}"></span>
+                <span class="nm">${mergeInto.label}</span>
               </button>
             `
           : nothing}

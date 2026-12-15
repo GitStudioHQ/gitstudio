@@ -327,6 +327,29 @@ const AMBIGUOUS_SCRIPT = `
   chipOf("main").dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, composed: true, cancelable: true, clientX: 200, clientY: 120 }));
   await settle();
   expect(!!$(CHIP_MENU) && !$(CHIP_MENU + " [data-chip-action=merge]"), "the current branch's chip offers no merge");
+  // Merge into… (issue #173): every chip offers it — the current branch's
+  // too, since there it is what is merged — by the real full name.
+  const intoCur = $(CHIP_MENU + " [data-chip-action=mergeInto]");
+  expect(!!intoCur && /^Merge 'main' into…$/.test(intoCur.textContent.trim()), "the current branch's chip offers Merge 'main' into… (" + (intoCur && intoCur.textContent.trim()) + ")");
+  intoCur && intoCur.click();
+  await settle();
+  expect(lastAction().type === "mergeRefInto" && lastAction().fullName === "refs/heads/main" && lastAction().kind === "currentHead",
+    "Merge into… on the current branch's chip posts its full name (" + JSON.stringify(lastAction()) + ")");
+  expect(!$(CHIP_MENU), "…and closes the menu");
+  chipOf("heads/release").dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, composed: true, cancelable: true, clientX: 200, clientY: 120 }));
+  await settle();
+  const intoBranch = $(CHIP_MENU + " [data-chip-action=mergeInto]");
+  expect(!!intoBranch && /^Merge 'release' into…$/.test(intoBranch.textContent.trim()), "the branch chip offers Merge 'release' into… (" + (intoBranch && intoBranch.textContent.trim()) + ")");
+  intoBranch && intoBranch.click();
+  await settle();
+  expect(lastAction().type === "mergeRefInto" && lastAction().fullName === "refs/heads/release" && lastAction().kind === "head",
+    "Merge into… on the branch chip posts the branch's real full name, never the tag's (" + JSON.stringify(lastAction()) + ")");
+  chipOf("tags/release").dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, composed: true, cancelable: true, clientX: 200, clientY: 120 }));
+  await settle();
+  $(CHIP_MENU + " [data-chip-action=mergeInto]").click();
+  await settle();
+  expect(lastAction().type === "mergeRefInto" && lastAction().fullName === "refs/tags/release" && lastAction().kind === "tag",
+    "a tag merges into a branch too, by its full name (" + JSON.stringify(lastAction()) + ")");
 `;
 
 test("the graph's chip shortcut resolves an ambiguous short name through the ref list", { skip: !CHROME && "no Chrome on this machine" }, async () => {

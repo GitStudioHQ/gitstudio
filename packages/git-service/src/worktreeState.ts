@@ -312,7 +312,7 @@ export async function readWorktreeStatus(
 
 /** The branch a stopped rebase in the worktree at `path` is rebasing — from
  *  rebase-merge/ or rebase-apply/'s head-name, whichever backend it is. */
-async function rebasingBranch(proc: GitProcess, path: string, signal?: AbortSignal): Promise<string | undefined> {
+export async function rebasingBranch(proc: GitProcess, path: string, signal?: AbortSignal): Promise<string | undefined> {
   const r = await proc.run(
     ["-C", path, "rev-parse", "--git-path", "rebase-merge/head-name", "--git-path", "rebase-apply/head-name"],
     { signal },

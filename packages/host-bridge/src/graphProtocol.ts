@@ -492,4 +492,11 @@ export type GraphWebviewMessage =
    * merge message. `fullName` is what is merged (see checkoutRef for why
    * never the chip's short name); `name` and `kind` are the chip's words.
    */
-  | { type: "mergeRef"; sha: string; name: string; kind: WireRef["kind"]; fullName: string };
+  | { type: "mergeRef"; sha: string; name: string; kind: WireRef["kind"]; fullName: string }
+  /**
+   * "Merge <ref> into…" from a chip's own menu (issue #173): the host asks
+   * which local branch to merge it into — checked out or not — and runs its
+   * merge-into command: a fast-forward without a checkout where it can, else
+   * a checkout and the merge door. `fullName` as for mergeRef.
+   */
+  | { type: "mergeRefInto"; sha: string; name: string; kind: WireRef["kind"]; fullName: string };

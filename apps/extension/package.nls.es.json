@@ -54,6 +54,7 @@
   "command.gitstudio.branch.createWorktree.title": "Nuevo worktree desde esta rama…",
   "command.gitstudio.branch.delete.title": "Eliminar rama",
   "command.gitstudio.branch.merge.title": "Fusionar en la actual",
+  "command.gitstudio.branch.mergeInto.title": "Fusionar rama en…",
   "command.gitstudio.branch.new.title": "Nueva rama desde aquí…",
   "command.gitstudio.branch.push.title": "Publicar rama",
   "command.gitstudio.branch.rebase.title": "Rebase de la actual sobre esta",

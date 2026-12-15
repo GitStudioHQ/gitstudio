@@ -193,6 +193,7 @@ const OPERATIONS: Readonly<Record<string, string>> = {
   "branch:merge": l10n.t("a merge"),
   "branch:rebase": l10n.t("a rebase"),
   "branch:resetToUpstream": l10n.t("a reset"),
+  "branch:mergeInto": l10n.t("a merge"),
   "branch:deleteRemote": l10n.t("a remote branch deletion"),
   "rebase:apply": l10n.t("a rebase"),
   "rebase:continue": l10n.t("a rebase"),

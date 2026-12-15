@@ -54,6 +54,7 @@
   "command.gitstudio.branch.createWorktree.title": "Bu Daldan Yeni Çalışma Alanı…",
   "command.gitstudio.branch.delete.title": "Dalı Sil",
   "command.gitstudio.branch.merge.title": "Geçerliye Birleştir",
+  "command.gitstudio.branch.mergeInto.title": "Dalı Şuna Birleştir…",
   "command.gitstudio.branch.new.title": "Buradan Yeni Dal…",
   "command.gitstudio.branch.push.title": "Dalı Gönder / Yayınla",
   "command.gitstudio.branch.rebase.title": "Geçerliyi Bunun Üzerine Yeniden Temellendir",

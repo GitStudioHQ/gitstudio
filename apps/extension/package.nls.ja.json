@@ -54,6 +54,7 @@
   "command.gitstudio.branch.createWorktree.title": "このブランチから新しいワークツリーを作成…",
   "command.gitstudio.branch.delete.title": "ブランチを削除",
   "command.gitstudio.branch.merge.title": "現在のブランチにマージ",
+  "command.gitstudio.branch.mergeInto.title": "ブランチを次にマージ…",
   "command.gitstudio.branch.new.title": "ここから新しいブランチを作成…",
   "command.gitstudio.branch.push.title": "ブランチをプッシュ / 公開",
   "command.gitstudio.branch.rebase.title": "現在のブランチをこれにリベース",

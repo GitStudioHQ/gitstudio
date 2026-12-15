@@ -7,6 +7,14 @@ import { pausedForUser, type OperationMarker } from "../git/pausedForUser";
 import { notifyPaused } from "../git/pauseNotice";
 import { applyOrAsk, checkoutOp, type Applied } from "../git/inTheWay";
 import { listedRefCheckout, resolveListedRef } from "./refCheckout";
+import {
+  isMergeIntoRefusal,
+  mergeIntoQuestion,
+  planMergeInto,
+  runMergeIntoFastForward,
+  type MergeIntoPlan,
+  type MergeIntoRefusal,
+} from "@gitstudio/git-service/mergeInto";
 import { explainOptionLikeCheckout } from "./optionLikeBranch";
 import { refShortName } from "@gitstudio/git-service/checkoutRef";
 import { branchNameOf, remoteBranchOf } from "@gitstudio/git-service/BranchOps";
@@ -259,6 +267,23 @@ export async function mergeBranchIntoCurrent(
   if (!ok) {
     return;
   }
+  await mergeHere(repos, a, ref, name, refresh);
+}
+
+/**
+ * Merge `ref` into whatever HEAD is on, after the question was answered: the
+ * merge door both "Merge into the current branch" and "Merge into…" (once it
+ * has checked the target out) run, under the Undo envelope. `onMerged`
+ * replaces the success flash.
+ */
+async function mergeHere(
+  repos: RepoManager,
+  a: RepoEntry,
+  ref: { fullName: string },
+  name: string,
+  refresh: () => void,
+  onMerged?: () => void,
+): Promise<void> {
   await withUndo(repos, a, l10n.t("Merge {0}", name), async () => {
     // By its FULL name: the bare "release" is the TAG beside a tag of that
     // name, and git's "heads/release" merged the branch under the words
@@ -275,6 +300,11 @@ export async function mergeBranchIntoCurrent(
       return applied.cancelled ? { cancelled: true } : undefined;
     }
     const result = { ok: applied.result.code === 0, code: applied.result.code, stderr: applied.result.stderr };
+    if (result.ok && onMerged) {
+      refresh();
+      onMerged();
+      return undefined;
+    }
     await reportMergeLike(
       a.ctx,
       result,
@@ -283,6 +313,243 @@ export async function mergeBranchIntoCurrent(
       "MERGE_HEAD",
       refresh,
     );
+    return undefined;
+  });
+}
+
+/**
+ * The ref "Merge into…" was invoked on, or — from the Command Palette, with
+ * no node — one the person picks: a local branch, a remote branch or a tag.
+ */
+async function mergeSourceOrPick(a: RepoEntry, arg: unknown): Promise<GitRef | undefined> {
+  const direct = refOf(arg);
+  if (direct) {
+    return direct;
+  }
+  let refs: GitRef[] = [];
+  try {
+    refs = await a.ctx.refs.listRefs();
+  } catch {
+    /* none to pick from — said below */
+  }
+  const order: GitRefType[] = ["head", "remote", "tag"];
+  const icon = { head: "git-branch", remote: "cloud", tag: "tag" } as Record<GitRefType, string>;
+  const candidates = refs
+    .filter((r) => order.includes(r.type) && !r.symref && !!r.fullName)
+    .sort((x, y) => order.indexOf(x.type) - order.indexOf(y.type));
+  if (candidates.length === 0) {
+    void vscode.window.showInformationMessage(
+      l10n.t("GitStudio: this repository has no {0} to choose from.", l10n.t("branches")),
+    );
+    return undefined;
+  }
+  const id = await promptPick({
+    title: l10n.t("Merge Branch into…"),
+    hint: l10n.t("Choose what to merge — a branch, a remote branch or a tag. Then choose the branch to merge it into."),
+    choices: candidates.map((r) => ({
+      id: r.fullName,
+      label: shown(r),
+      icon: icon[r.type],
+      detail: r.isCurrent ? l10n.t("current") : r.sha.slice(0, 7),
+    })),
+  });
+  return candidates.find((r) => r.fullName === id);
+}
+
+/**
+ * The local branch to merge `source` into: the checked-out branch first, and
+ * said to be, then every other — never the source itself. The full name.
+ */
+async function pickMergeTarget(a: RepoEntry, source: { fullName: string }): Promise<string | undefined> {
+  let refs: GitRef[] = [];
+  try {
+    refs = await a.ctx.refs.listRefs();
+  } catch {
+    /* none to pick from — said below */
+  }
+  const heads = refs.filter((r) => r.type === "head" && !!r.fullName && r.fullName !== source.fullName);
+  const current = heads.filter((r) => r.isCurrent);
+  const targets = [...current, ...heads.filter((r) => !r.isCurrent)];
+  const name = refShortName(source.fullName);
+  if (targets.length === 0) {
+    void vscode.window.showInformationMessage(
+      l10n.t("GitStudio: {0}", l10n.t("There is no other local branch to merge '{0}' into.", name)),
+    );
+    return undefined;
+  }
+  return promptPick({
+    title: l10n.t("Merge '{0}' into…", name),
+    hint: l10n.t("Choose the local branch to merge '{0}' into. One that is not checked out is fast-forwarded where it can be, and otherwise checked out first.", name),
+    choices: targets.map((r) => ({
+      id: r.fullName,
+      label: shown(r),
+      icon: "git-branch",
+      detail: r.isCurrent ? l10n.t("current") : r.sha.slice(0, 7),
+    })),
+  });
+}
+
+/**
+ * `gitstudio.branch.mergeInto` — "Merge 'x' into…" (#173): merge a branch, a
+ * remote branch or a tag into ANY local branch, not only the checked-out one.
+ * The person picks the target; git-service plans the rest (mergeInto.ts):
+ *
+ *   · the checked-out branch → the ordinary merge door, its question and all;
+ *   · one that already has everything → said, nothing runs;
+ *   · one checked out in another worktree → refused, with the way there;
+ *   · one with nothing of its own → asked, then fast-forwarded with a
+ *     compare-and-swap, no checkout, under Undo (the branch alone goes back);
+ *   · one that needs a merge commit → asked, checked out through the checkout
+ *     door, merged through the merge door (Stash & Retry, conflicts, Undo),
+ *     and then the way back to the branch you were on is offered.
+ */
+export async function mergeBranchInto(
+  repos: RepoManager,
+  arg: unknown,
+  refresh: () => void,
+): Promise<void> {
+  const a = active(repos);
+  if (!a) {
+    return;
+  }
+  const arg0 = await mergeSourceOrPick(a, arg);
+  if (!arg0) {
+    return;
+  }
+  const ref = await listedRef(a, arg0);
+  if (!ref) {
+    return;
+  }
+  const target = await pickMergeTarget(a, ref);
+  if (!target) {
+    return;
+  }
+  let plan: MergeIntoPlan | MergeIntoRefusal;
+  try {
+    plan = await planMergeInto(a.ctx.process, ref.fullName, target);
+  } catch (err) {
+    plan = { refused: err instanceof Error ? err.message : String(err) };
+  }
+  if (isMergeIntoRefusal(plan)) {
+    void vscode.window.showWarningMessage(l10n.t("GitStudio: {0}", plan.refused));
+    return;
+  }
+  const q = mergeIntoQuestion(plan);
+  switch (plan.kind) {
+    case "current":
+      // The merge every branch menu offers, unchanged — its question too.
+      await mergeBranchIntoCurrent(repos, { ref }, refresh);
+      return;
+    case "elsewhere":
+      await saidCheckedOutElsewhere(a.ctx, plan.target, "checkout");
+      return;
+    case "up-to-date":
+      if (q) void vscode.window.showInformationMessage(l10n.t("GitStudio: {0}", q.message));
+      return;
+    case "fast-forward":
+      if (q?.kind === "confirm") await fastForwardInto(repos, a, plan, q, refresh);
+      return;
+    case "needs-checkout":
+      if (q?.kind === "confirm") await checkoutAndMerge(repos, a, ref, plan, q, refresh);
+      return;
+  }
+}
+
+/** "Merge into…" a branch with nothing of its own: asked, moved, undoable. */
+async function fastForwardInto(
+  repos: RepoManager,
+  a: RepoEntry,
+  plan: MergeIntoPlan,
+  q: { title: string; message: string; confirmLabel: string },
+  refresh: () => void,
+): Promise<void> {
+  if (!(await promptConfirm({ title: q.title, message: q.message, confirmLabel: q.confirmLabel }))) {
+    return;
+  }
+  const run = async (): Promise<boolean> => {
+    const r = await runMergeIntoFastForward(a.ctx.process, plan);
+    if (r.refused) {
+      void vscode.window.showWarningMessage(l10n.t("GitStudio: {0}", r.refused));
+      return false;
+    }
+    if (!r.ok) {
+      void vscode.window.showErrorMessage(failed(l10n.t("Merge"), r.stderr));
+      return false;
+    }
+    return true;
+  };
+  // Only refs move: Undo puts the target back, and only while it is still
+  // where this left it. `false` is "nothing ran", which records nothing.
+  const undo = branchUndo(repos, a);
+  const label = l10n.t("Merge '{0}' into {1}", plan.sourceName, plan.targetName);
+  const moved = undo ? await undo(label, run, { branch: plan.target, refsOnly: true }) : await run();
+  if (moved) {
+    void vscode.window.setStatusBarMessage(
+      l10n.t("$(check) {0} {1} to {2}", l10n.t("Fast-forwarded"), plan.targetName, plan.sourceName),
+      2500,
+    );
+    refresh();
+  }
+}
+
+/**
+ * "Merge into…" a branch that needs a merge commit: asked once, then the
+ * target is checked out through the checkout door (Stash & Retry over work in
+ * its way) and the source merged through the merge door. Merged cleanly, the
+ * way back to the branch you were on is offered — not taken: you may want to
+ * build or push the result first.
+ */
+async function checkoutAndMerge(
+  repos: RepoManager,
+  a: RepoEntry,
+  ref: { fullName: string },
+  plan: MergeIntoPlan,
+  q: { title: string; message: string; confirmLabel: string },
+  refresh: () => void,
+): Promise<void> {
+  if (!(await promptConfirm({ title: q.title, message: q.message, confirmLabel: q.confirmLabel }))) {
+    return;
+  }
+  const c = await listedRefCheckout(a.ctx, { name: plan.targetName, type: "head", fullName: plan.target });
+  if (c.kind === "optionLike") {
+    await explainOptionLikeCheckout(a.ctx, c.refusal, c.fullName, refresh);
+    return;
+  }
+  if (c.kind === "missing") {
+    void vscode.window.showErrorMessage(
+      l10n.t("GitStudio: {0} is not in this repository any more — refresh and try again.", plan.targetName),
+    );
+    return;
+  }
+  const applied = await applyOrAsk(a.ctx, checkoutOp(c.plan.args));
+  if (applied.cancelled) {
+    return; // nothing ran
+  }
+  if (applied.settled) {
+    refresh(); // said there; nothing was checked out
+    return;
+  }
+  if (applied.result.code !== 0) {
+    void vscode.window.showErrorMessage(failed(l10n.t("Checkout"), applied.result.stderr));
+    return;
+  }
+  refresh();
+  if (!(await isCheckedOutHere(a.ctx, plan.target))) {
+    return; // the checkout landed elsewhere; merging there is not what was asked
+  }
+  const previous = plan.head ? { fullName: plan.head, name: refShortName(plan.head) } : undefined;
+  await mergeHere(repos, a, ref, plan.sourceName, refresh, () => {
+    const done = l10n.t("Merged {0} into {1}.", plan.sourceName, plan.targetName);
+    if (!previous) {
+      void vscode.window.showInformationMessage(l10n.t("GitStudio: {0}", done));
+      return;
+    }
+    const back = l10n.t("Switch back to '{0}'", previous.name);
+    void Promise.resolve(vscode.window.showInformationMessage(l10n.t("GitStudio: {0}", done), back)).then(async (pick) => {
+      if (pick === back) {
+        await runRefCheckout(repos, a, { name: previous.name, type: "head", fullName: previous.fullName, sha: "", isCurrent: false }, refresh);
+      }
+    });
   });
 }
 

@@ -54,6 +54,7 @@
   "command.gitstudio.branch.createWorktree.title": "Novo Worktree a Partir Deste Branch…",
   "command.gitstudio.branch.delete.title": "Excluir Branch",
   "command.gitstudio.branch.merge.title": "Mesclar no Atual",
+  "command.gitstudio.branch.mergeInto.title": "Mesclar Branch em…",
   "command.gitstudio.branch.new.title": "Novo Branch a Partir de Aqui…",
   "command.gitstudio.branch.push.title": "Push / Publicar Branch",
   "command.gitstudio.branch.rebase.title": "Rebasear Atual sobre Este",

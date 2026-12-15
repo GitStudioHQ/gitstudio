@@ -7968,7 +7968,7 @@ export class CommitViewProvider
      * left out, and a separator only between groups that have items:
      *   switch and start from it · against HEAD · publish · its name · danger
      *   Checkout, Pull…, New Branch from…, New Worktree from…
-     *   Compare with…, Merge… into…, Rebase… onto…
+     *   Compare with…, Merge… into…, Merge… into (any branch)…, Rebase… onto…
      *   Push…, Tracked Branch…
      *   Rename…, Copy Name, Add to Favorites
      *   Reset to '<upstream>'…, Delete
@@ -8049,11 +8049,17 @@ export class CommitViewProvider
       if (!current) {
         add(1, "compare", (l) => subItem(l, "git-compare", l10nT("Compare with {0}", cur), () => subAct("gitstudio.branch.compare", name, refType)));
         add(1, "merge", (l) => subItem(l, "git-merge", l10nT("Merge '{0}' into {1}", name, cur), () => subAct("gitstudio.branch.merge", name, refType)));
+      }
+      // Into ANY local branch (#173), beside the merge into HEAD — and on
+      // the current branch too, as what is merged: "Merge 'main' into…" a
+      // feature branch, or into an environment's branch, without switching
+      // to it first.
+      add(1, "mergeInto", (l) => subItem(l, "git-merge", l10nT("Merge '{0}' into…", name), () => subAct("gitstudio.branch.mergeInto", name, refType), false,
+        l10nT("Choose a local branch to merge '{0}' into — fast-forwarded where it can be, without a checkout", name)));
+      if (!current && kind !== "tag") {
         // Not the pull-request glyph: a rebase opens no pull request. The
         // replayed, reordered list is GitStudio's glyph for a rebase.
-        if (kind !== "tag") {
-          add(1, "rebase", (l) => subItem(l, "list-ordered", l10nT("Rebase {0} onto '{1}'", cur, name), () => subAct("gitstudio.branch.rebase", name, refType)));
-        }
+        add(1, "rebase", (l) => subItem(l, "list-ordered", l10nT("Rebase {0} onto '{1}'", cur, name), () => subAct("gitstudio.branch.rebase", name, refType)));
       }
 
       // Publish it.

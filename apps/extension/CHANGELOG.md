@@ -4,6 +4,24 @@ All notable changes to **GitStudio** are documented here. This project adheres t
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+- **Merge a branch into any branch, not only the one you are on.** "Merge
+  'feature' into…" — in the Changes view's branch menu, beside "Merge … into
+  <current>", on every branch (the current one too), remote branch and tag; on
+  a Commit Graph chip; and as **GitStudio: Merge Branch into…** in the Command
+  Palette — asks which local branch to merge into, the checked-out one first.
+  Pull main into a feature branch, or bring a release into an environment's
+  branch, without switching first. A branch with nothing of its own is
+  fast-forwarded where it stands: no checkout, your working tree untouched,
+  and refused if it moved while you were being asked; Undo puts it back. One
+  that needs a merge commit is checked out first (Stash & Retry if your
+  changes are in the way), merged with conflicts and Undo as any merge, and
+  then offers to switch you back. A branch that already has everything says
+  so, and one checked out in another worktree says where.
+  ([#173](https://github.com/GitStudioHQ/gitstudio/issues/173))
+
 ## [1.27.0] - 2026-12-04
 
 ### Added
