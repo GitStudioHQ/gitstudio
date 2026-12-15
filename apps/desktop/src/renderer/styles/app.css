@@ -1187,7 +1187,30 @@ button.repo-folder-chip:focus-visible,
 .sync-main:hover { background: var(--app-hover); }
 /* In-flight fetch/pull/push: lock the widget + spin its leading glyph. */
 .topbar-sync.busy { pointer-events: none; opacity: 0.75; }
-.topbar-sync.busy .sync-main .glyph:first-child { animation: gs-spin 0.7s linear infinite; }
+.topbar-sync.busy .sync-main .spin { animation: gs-spin 0.7s linear infinite; }
+.topbar-sync.sync-expanded {
+  gap: 4px;
+  overflow: visible;
+  border: none;
+  background: transparent;
+  box-shadow: none;
+}
+.sync-expanded .sync-main {
+  padding: 0 8px;
+  border: 1px solid var(--app-border);
+  border-radius: 8px;
+  background: var(--app-elevated);
+  box-shadow: var(--sheen);
+}
+.sync-expanded .sync-main:enabled:hover { background: var(--app-hover); }
+.sync-expanded .sync-main:disabled { opacity: 0.55; cursor: default; }
+.sync-expanded ~ .topbar-openin { margin-inline-start: 4px; }
+.sync-expanded .sync-count { display: none; }
+.topbar.is-tighter .sync-expanded .sync-main { gap: 0; padding: 0 7px; }
+.topbar.is-tighter .sync-expanded .sync-label {
+  display: none;
+}
+.topbar.is-tighter .sync-expanded .sync-count { display: inline; margin-inline-start: 4px; }
 .sync-caret {
   display: inline-flex;
   align-items: center;
