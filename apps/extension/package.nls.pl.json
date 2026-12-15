@@ -54,6 +54,7 @@
  "command.gitstudio.branch.createWorktree.title": "Nowy worktree z tego brancha…",
  "command.gitstudio.branch.delete.title": "Usuń branch",
  "command.gitstudio.branch.merge.title": "Scal z aktualnym",
+ "command.gitstudio.branch.mergeInto.title": "Scal branch z…",
  "command.gitstudio.branch.new.title": "Nowy branch z tego miejsca…",
  "command.gitstudio.branch.push.title": "Push / opublikuj branch",
  "command.gitstudio.branch.rebase.title": "Rebase aktualnego na ten",

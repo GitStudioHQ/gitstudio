@@ -330,6 +330,39 @@ test("the reset item: on a local branch tracking a remote branch, current or not
   ]);
 });
 
+test("Merge into… (#173): on every ref, the current branch too — beside the merge into HEAD, and it asks the host by name and type", { skip }, async () => {
+  await openMenu(page);
+  const itemsFor = async (query: string): Promise<string[]> => {
+    await page.eval(`(function () { var i = document.querySelector(".bm-search input"); i.value = ""; i.dispatchEvent(new Event("input")); })()`);
+    await page.type(query);
+    await page.key("ArrowRight");
+    const labels = await submenuLabels(page);
+    await page.key("ArrowLeft");
+    return labels;
+  };
+  for (const q of ["main", "feature", "origin/main", "v1.0"]) {
+    const labels = await itemsFor(q);
+    assert.ok(labels.includes(`Merge '${q}' into…`), `${q}: ${labels.join(" | ")}`);
+  }
+  // Right after the merge into HEAD, where there is one.
+  const feature = await itemsFor("feature");
+  const merge = feature.findIndex((l) => /^Merge 'feature' into 'main'$/.test(l));
+  assert.ok(merge >= 0, feature.join(" | "));
+  assert.ok(feature.indexOf("Merge 'feature' into…") > merge, feature.join(" | "));
+
+  // Run it from the keyboard, on a remote branch.
+  await page.eval(`(function () { var i = document.querySelector(".bm-search input"); i.value = ""; i.dispatchEvent(new Event("input")); })()`);
+  await page.type("origin/main");
+  await page.key("ArrowRight");
+  const labels = await submenuLabels(page);
+  for (let i = 0; i < labels.indexOf("Merge 'origin/main' into…"); i++) await page.key("ArrowDown");
+  assert.equal((await snap(page)).sub, "Merge 'origin/main' into…");
+  await page.key("Enter");
+  assert.deepEqual((await page.posted()).filter((m) => m.type === "branchRefCommand"), [
+    { type: "branchRefCommand", command: "gitstudio.branch.mergeInto", ref: "origin/main", refType: "remote" },
+  ]);
+});
+
 test("the pointer moves the highlight — but not a list scrolling under a still pointer, nor crossing rows to an open submenu", { skip }, async () => {
   // A view with room beside the menu, where a branch's actions open there
   // and the way to them can cross other rows.

@@ -719,6 +719,9 @@ function actionLabel(channel: string): string {
     "branch:resetPlan": "Check a reset to upstream",
     "branch:resetToUpstream": "Reset branch to upstream",
     "branch:resetUndo": "Undo reset to upstream",
+    "branch:mergeIntoPlan": "Check a merge into a branch",
+    "branch:mergeInto": "Merge into a branch",
+    "branch:mergeIntoUndo": "Undo merge into a branch",
     "tag:create": "Create tag",
     "tag:delete": "Delete tag",
     "tag:push": "Push tag",
@@ -1110,6 +1113,9 @@ function registerIpc(): void {
   handle("branch:resetPlan", (req) => bridge.branchResetPlan(req));
   handle("branch:resetToUpstream", (req) => bridge.branchResetToUpstream(req));
   handle("branch:resetUndo", (req) => bridge.branchResetUndo(req));
+  handle("branch:mergeIntoPlan", (req) => bridge.branchMergeIntoPlan(req));
+  handle("branch:mergeInto", (req) => bridge.branchMergeInto(req));
+  handle("branch:mergeIntoUndo", (req) => bridge.branchMergeIntoUndo(req));
 
   // Compare (base…head).
   handle("compare:refs", (req) => bridge.compareRefs(req));

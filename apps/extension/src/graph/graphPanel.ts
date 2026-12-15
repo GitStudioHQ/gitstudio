@@ -409,6 +409,23 @@ export class CommitGraphPanel {
           }),
         ).then(() => this.scheduleRefresh(), () => undefined);
         break;
+      case "mergeRefInto":
+        // The chip menu's "Merge <ref> into…" (issue #173): the merge-into
+        // command, which asks for the target branch — so the same picker,
+        // questions, fast-forward without a checkout, checkout and merge
+        // doors and Undo as the branch menu's item. By the full name.
+        void Promise.resolve(
+          vscode.commands.executeCommand("gitstudio.branch.mergeInto", {
+            ref: {
+              name: msg.name,
+              type: msg.kind === "tag" ? "tag" : msg.kind === "remoteHead" ? "remote" : "head",
+              fullName: msg.fullName,
+              sha: msg.sha,
+              isCurrent: msg.kind === "currentHead",
+            },
+          }),
+        ).then(() => this.scheduleRefresh(), () => undefined);
+        break;
       case "openInGraph":
         // Sidebar rail → promote into the BOTTOM PANEL graph (the split view
         // beside the terminal), which supersedes the old editor-tab graph.

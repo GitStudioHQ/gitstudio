@@ -54,6 +54,7 @@
   "command.gitstudio.branch.createWorktree.title": "Nuovo worktree da questo ramo…",
   "command.gitstudio.branch.delete.title": "Elimina ramo",
   "command.gitstudio.branch.merge.title": "Unisci nel corrente",
+  "command.gitstudio.branch.mergeInto.title": "Unisci il ramo in…",
   "command.gitstudio.branch.new.title": "Nuovo ramo da qui…",
   "command.gitstudio.branch.push.title": "Push / pubblica ramo",
   "command.gitstudio.branch.rebase.title": "Rebase del corrente su questo",

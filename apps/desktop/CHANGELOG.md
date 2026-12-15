@@ -9,6 +9,22 @@ The VS Code / Cursor extension has its own changelog at
 separately — desktop releases are tagged `app-v*`, extension releases `ext-v*` —
 but they share the same engine, so most Git behaviour lands in both at once.
 
+## [Unreleased]
+
+### Added
+- **Merge a branch into any branch, not only the one you are on.** "Merge
+  feature into…" in a branch's, a remote branch's or a tag's ⋯ menu (the
+  current branch's too) and on a graph chip asks which local branch to merge
+  into, the checked-out one first. Pull main into a feature branch, or bring
+  a release into an environment's branch, without switching first. A branch
+  with nothing of its own is fast-forwarded where it stands: no checkout,
+  your working tree untouched, and refused if it moved while you were being
+  asked; Undo puts it back. One that needs a merge commit is checked out
+  first (Stash & Retry if your changes are in the way), merged as any merge
+  is, and then offers to switch you back. A branch that already has
+  everything says so, and one checked out in another worktree says where.
+  ([#173](https://github.com/GitStudioHQ/gitstudio/issues/173))
+
 ## [2.12.0] - 2026-12-04
 
 ### Fixed

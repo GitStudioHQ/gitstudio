@@ -516,6 +516,12 @@
         "icon": "$(git-merge)"
       },
       {
+        "command": "gitstudio.branch.mergeInto",
+        "title": "%command.gitstudio.branch.mergeInto.title%",
+        "category": "GitStudio",
+        "icon": "$(git-merge)"
+      },
+      {
         "command": "gitstudio.branch.rebase",
         "title": "%command.gitstudio.branch.rebase.title%",
         "category": "GitStudio",
@@ -2089,6 +2095,10 @@
         {
           "command": "gitstudio.branch.merge",
           "when": "false"
+        },
+        {
+          "command": "gitstudio.branch.mergeInto",
+          "when": "gitstudio.hasRepo"
         },
         {
           "command": "gitstudio.branch.rebase",

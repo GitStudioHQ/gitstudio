@@ -92,6 +92,15 @@ function start(root: HTMLElement): void {
           fullName: action.fullName,
         });
         break;
+      case "mergeRefInto":
+        vscode.postMessage({
+          type: "mergeRefInto",
+          sha: action.sha,
+          name: action.name,
+          kind: action.kind,
+          fullName: action.fullName,
+        });
+        break;
     }
   };
 

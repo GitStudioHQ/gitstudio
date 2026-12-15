@@ -7,6 +7,7 @@ import {
   addRefs,
   chipCheckout,
   chipMerge,
+  chipMergeInto,
   groupRefs,
   presetFilter,
   presetUnavailable,
@@ -182,4 +183,16 @@ test("chipMerge: what a chip's menu offers to merge into the current branch (iss
   assert.deepEqual(chipMerge({ name: "main", kind: "tag", sha: "abc" }, "main"), { label: "Merge 'main' into main", icon: "git-merge" });
   // …and a chip whose row is unknown has nothing to merge.
   assert.equal(chipMerge({ name: "feature/x", kind: "head", sha: "" }, "main"), undefined);
+});
+
+test("chipMergeInto: what a chip's menu offers to merge into a branch the host asks for (issue #173)", () => {
+  const into = (name: string) => ({ label: `Merge '${name}' into…`, icon: "git-merge" });
+  // Every ref merges somewhere — the branch you are on too: it is the SOURCE here.
+  assert.deepEqual(chipMergeInto({ name: "main", kind: "currentHead", sha: "abc" }), into("main"));
+  assert.deepEqual(chipMergeInto({ name: "feature/x", kind: "head", sha: "abc" }), into("feature/x"));
+  assert.deepEqual(chipMergeInto({ name: "origin/feature/x", kind: "remoteHead", sha: "abc" }), into("origin/feature/x"));
+  assert.deepEqual(chipMergeInto({ name: "v1", kind: "tag", sha: "abc" }), into("v1"));
+  // Not a remote's HEAD pointer (its default branch has its own chip), nor a chip with no commit.
+  assert.equal(chipMergeInto({ name: "origin/HEAD", kind: "remoteHead", sha: "abc" }), undefined);
+  assert.equal(chipMergeInto({ name: "feature/x", kind: "head", sha: "" }), undefined);
 });

@@ -35,6 +35,8 @@ export interface GraphCallbacks {
   /** "Merge <ref> into <current>" from a chip's own menu (issue #141).
    *  `fullName` is what is merged — a branch, a remote branch or a tag. */
   onMergeRef?(fullName: string): void;
+  /** The chip menu's "Merge <ref> into…" (issue #173): by the ref's full name. */
+  onMergeRefInto?(fullName: string): void;
   /** The history is empty (or stopped being). Lets the shell stand the details
    *  pane down instead of asking you to select a commit that doesn't exist. */
   onEmpty?(empty: boolean): void;
@@ -79,6 +81,9 @@ export class GraphMount {
           break;
         case "mergeRef":
           cb.onMergeRef?.(action.fullName);
+          break;
+        case "mergeRefInto":
+          cb.onMergeRefInto?.(action.fullName);
           break;
         case "loadMore":
           this.adapter.loadMore().catch(() => {

@@ -54,6 +54,7 @@
   "command.gitstudio.branch.createWorktree.title": "Nový pracovní strom z této větve…",
   "command.gitstudio.branch.delete.title": "Odstranit větev",
   "command.gitstudio.branch.merge.title": "Sloučit do aktuální",
+  "command.gitstudio.branch.mergeInto.title": "Sloučit větev do…",
   "command.gitstudio.branch.new.title": "Nová větev odtud…",
   "command.gitstudio.branch.push.title": "Push / publikovat větev",
   "command.gitstudio.branch.rebase.title": "Rebasovat aktuální na tuto",

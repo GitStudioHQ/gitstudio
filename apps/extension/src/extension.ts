@@ -831,6 +831,11 @@ export function activate(context: vscode.ExtensionContext): GitStudioApi {
         (arg) =>
           branchActions.mergeBranchIntoCurrent(repos, arg, refreshBranches),
       ),
+      // "Merge 'x' into…" (#173): into ANY local branch, not only HEAD's.
+      vscode.commands.registerCommand(
+        "gitstudio.branch.mergeInto",
+        (arg) => branchActions.mergeBranchInto(repos, arg, refreshBranches),
+      ),
       vscode.commands.registerCommand(
         "gitstudio.branch.rebase",
         (arg) => branchActions.rebaseCurrentOnto(repos, arg, refreshBranches),

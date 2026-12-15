@@ -31,6 +31,13 @@ import { stashBlockerMessage } from "@gitstudio/git-service/StashProvider";
 import { restoreStash, stashStack, type StashPlace } from "@gitstudio/git-service/stashRestore";
 import { optionLikeCheckout, planRefCheckout, refShortName } from "@gitstudio/git-service/checkoutRef";
 import { checkedOutElsewhere, checkedOutElsewhereMessage } from "@gitstudio/git-service/branchElsewhere";
+import {
+  isMergeIntoRefusal,
+  mergeIntoQuestion,
+  planMergeInto,
+  runMergeIntoFastForward,
+  undoMergeIntoFastForward,
+} from "@gitstudio/git-service/mergeInto";
 import { branchNameOf, remoteBranchOf } from "@gitstudio/git-service/BranchOps";
 import { headBranchName } from "@gitstudio/git-service/RefProvider";
 import { fetchPrBranch, isSafeBranchName, isSafeRemoteName } from "@gitstudio/git-service/prBranch";
@@ -65,6 +72,9 @@ import type {
   BranchResetRequest,
   BranchResetResult,
   BranchResetUndoRequest,
+  MergeIntoPlanResult,
+  MergeIntoRequest,
+  MergeIntoUndoRequest,
   ChangedFile,
   CommitActionRequest,
   CommitActionResult,
@@ -167,6 +177,12 @@ export function safeArg(v: unknown): v is string {
  */
 export function safePath(v: unknown): v is string {
   return typeof v === "string" && v.length > 0 && !v.includes("\0");
+}
+
+/** A full commit id, as rev-parse prints it — the only revision a
+ *  fast-forward (or its undo) hands `update-ref` from the renderer. */
+function safeSha(v: unknown): v is string {
+  return typeof v === "string" && /^[0-9a-f]{40}(?:[0-9a-f]{24})?$/i.test(v);
 }
 
 /** "1 commit" / "3 commits" — the main process has no renderer helpers. */
@@ -2546,6 +2562,108 @@ export class GitBridge {
       return { ok: false, changed: false, expected: true, message: l10n.t("Another repository is open now — nothing was changed.") };
     }
     return this.serialize(() => undoBranchReset(ctx, name, req));
+  }
+
+  // ── Merge a branch into ANY local branch (#173) — see git-service's mergeInto.ts ──
+
+  /**
+   * What merging `source` (a branch, a remote branch or a tag) into the local
+   * branch `target` would be, with the words to say or ask. Reads only: the
+   * renderer then runs the merge-into-current door, branch:mergeInto, or the
+   * checkout door and the merge door, by the plan's kind.
+   */
+  async branchMergeIntoPlan(req: { source: string; target: string }): Promise<MergeIntoPlanResult> {
+    const ctx = this.ctx();
+    if (!ctx) return { ok: false, expected: true, message: l10n.t("No repository open.") };
+    if (!isFullRef(req?.source, ["heads", "remotes", "tags"]) || !localBranchOf(req?.target)) {
+      return { ok: false, message: l10n.t("Couldn't tell which branch to {0} — refresh and try again.", "merge into") };
+    }
+    const p = await planMergeInto(ctx.process, req.source, req.target);
+    if (isMergeIntoRefusal(p)) return { ok: false, expected: true, message: p.refused };
+    const q = mergeIntoQuestion(p);
+    const message =
+      p.kind === "elsewhere" && p.where
+        ? checkedOutElsewhereMessage(p.targetName, p.where, "checkout", !existsSync(p.where))
+        : q?.message;
+    return {
+      ok: true,
+      plan: {
+        kind: p.kind,
+        source: p.source,
+        sourceName: p.sourceName,
+        target: p.target,
+        targetName: p.targetName,
+        from: p.targetSha,
+        to: p.sourceSha,
+        head: p.head,
+        ...(q?.kind === "confirm" ? { title: q.title, confirmLabel: q.confirmLabel } : {}),
+        ...(message ? { message } : {}),
+      },
+    };
+  }
+
+  /**
+   * Fast-forward a local branch that is not checked out to the source, as
+   * planned: only while the target is still at `from` and the source still
+   * names `to` — `update-ref <to> <from>`, a compare-and-swap. No checkout;
+   * the working tree is never touched.
+   */
+  async branchMergeInto(req: MergeIntoRequest): Promise<CommitActionResult> {
+    const ctx = this.ctx();
+    if (!ctx) return { ok: false, changed: false, expected: true, message: l10n.t("No repository open.") };
+    if (!isFullRef(req?.source, ["heads", "remotes", "tags"]) || !localBranchOf(req?.target)) return notABranch("merge into");
+    if (!safeSha(req.from) || !safeSha(req.to)) return unsafeRefResult();
+    // The plan was read in ONE repository; a fast-forward that arrives after
+    // a switch would move a branch of the same name somewhere else.
+    if (!sameRoot(req.root, ctx.root)) {
+      return { ok: false, changed: false, expected: true, message: l10n.t("Another repository is open now — nothing was changed.") };
+    }
+    return this.serialize(async () => {
+      const p = await planMergeInto(ctx.process, req.source, req.target);
+      if (isMergeIntoRefusal(p)) return { ok: false, changed: false, expected: true, message: p.refused };
+      // The target as the question saw it is the run's own check (it names
+      // where the target is now); a source that moved, or a fast-forward that
+      // is one no longer, is refused here.
+      if (p.targetSha === req.from && p.kind !== "fast-forward") {
+        // The target did not move, yet it is a fast-forward no longer: it was
+        // checked out (here or in another worktree) while the question was up.
+        return {
+          ok: false,
+          changed: false,
+          expected: true,
+          message: l10n.t("Which branch is checked out changed while you were being asked. Nothing was merged — try again."),
+        };
+      }
+      if (p.targetSha === req.from && p.sourceSha !== req.to) {
+        return {
+          ok: false,
+          changed: false,
+          expected: true,
+          message: l10n.t("'{0}' moved while you were being asked. Nothing was merged — try again.", p.sourceName),
+        };
+      }
+      const r = await runMergeIntoFastForward(ctx.process, { ...p, targetSha: req.from, sourceSha: req.to });
+      if (r.refused) return { ok: false, changed: false, expected: true, message: r.refused };
+      if (!r.ok) return { ok: false, changed: false, message: r.stderr.trim() || l10n.t("The operation failed.") };
+      return { ok: true, changed: true };
+    });
+  }
+
+  /** Put a fast-forward back — only while the branch is where it left it. */
+  async branchMergeIntoUndo(req: MergeIntoUndoRequest): Promise<CommitActionResult> {
+    const ctx = this.ctx();
+    if (!ctx) return { ok: false, changed: false, expected: true, message: l10n.t("No repository open.") };
+    if (!localBranchOf(req?.fullName)) return notABranch("put back");
+    if (!safeSha(req.was) || !safeSha(req.now)) return unsafeRefResult();
+    if (!sameRoot(req.root, ctx.root)) {
+      return { ok: false, changed: false, expected: true, message: l10n.t("Another repository is open now — nothing was changed.") };
+    }
+    return this.serialize(async () => {
+      const r = await undoMergeIntoFastForward(ctx.process, req.fullName, req.was, req.now);
+      if (r.refused) return { ok: false, changed: false, expected: true, message: r.refused };
+      if (!r.ok) return { ok: false, changed: false, message: r.stderr.trim() || l10n.t("The operation failed.") };
+      return { ok: true, changed: true };
+    });
   }
 
   /**
