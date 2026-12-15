@@ -230,9 +230,9 @@ export async function localStatuses(
 
 /**
  * What the repository tab row says about each open tab (issue #32): its
- * change count, or that its folder is GONE. Gone is asked every time and
- * never cached — it is one `stat`, and a folder put back must stop reading as
- * gone at the next look — while the counts ride localStatuses' own TTL.
+ * change count, or that its folder is GONE. The tab strip already debounces
+ * refreshes after file changes and Git operations, so read the current count
+ * from disk on each request.
  * A folder that is gone is never handed to git: there is nothing to count.
  */
 export async function tabStatuses(
@@ -243,10 +243,12 @@ export async function tabStatuses(
   } = {},
 ): Promise<Record<string, RepoTabStatus>> {
   const isRepo = deps.isRepo ?? isRepoDir;
-  const statuses = deps.statuses ?? ((r: string[]) => localStatuses(r));
   const take = roots.slice(0, STATUS_ROOTS_CAP);
   const present = await Promise.all(take.map((r) => isRepo(r).catch(() => false)));
-  const counts = await statuses(take.filter((_, i) => present[i]));
+  const available = take.filter((_, i) => present[i]);
+  const counts = deps.statuses
+    ? await deps.statuses(available)
+    : Object.fromEntries(await mapLimit(available, 4, async (root) => [root, await statusOf(root)] as const));
   const out: Record<string, RepoTabStatus> = {};
   take.forEach((r, i) => {
     out[r] = present[i] ? { dirty: counts[r]?.dirty } : { gone: true };
