@@ -24,6 +24,14 @@ but they share the same engine, so most Git behaviour lands in both at once.
   is, and then offers to switch you back. A branch that already has
   everything says so, and one checked out in another worktree says where.
   ([#173](https://github.com/GitStudioHQ/gitstudio/issues/173))
+- **A menu for a changed file or folder in a commit's details.** Right-clicking
+  a file under Files changed — for one commit or for several selected — offers
+  Open Changes, Open File, Reveal in Finder (Show in Explorer, Show in file
+  manager), Copy Path and Copy Relative Path; a folder in the tree offers
+  Expand All Folders and Collapse All Folders for everything under it, and
+  its reveal and copy items. Shift+F10 or the menu key opens it from the
+  keyboard. A right-click there used to do nothing.
+  ([#172](https://github.com/GitStudioHQ/gitstudio/issues/172))
 
 ## [2.12.0] - 2026-12-04
 

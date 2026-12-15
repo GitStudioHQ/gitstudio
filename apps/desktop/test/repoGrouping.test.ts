@@ -5,6 +5,7 @@ import {
   countFolder,
   isUnder,
   relativeDir,
+  repoFilePath,
   splitBand,
 } from "../src/shared/repoGrouping";
 
@@ -171,4 +172,12 @@ test("Windows paths group like POSIX ones — backslashes from the folder picker
   assert.equal(isUnder(dev + "\\", dev), false, "a folder is not under itself, trailing separator or not");
   assert.equal(relativeDir(dev, "C:\\Users\\a\\Developer\\team\\app"), "team");
   assert.equal(relativeDir(dev, "C:\\Users\\a\\Developer\\app"), "");
+});
+
+test("a repository file's absolute path is in the root's own spelling (#172's Copy Path)", () => {
+  assert.equal(repoFilePath("/Users/ada/Developer/app", "src/main.ts"), "/Users/ada/Developer/app/src/main.ts");
+  assert.equal(repoFilePath("/Users/ada/Developer/app/", "src/main.ts"), "/Users/ada/Developer/app/src/main.ts");
+  assert.equal(repoFilePath("C:\\Users\\ada\\app", "src/main.ts"), "C:\\Users\\ada\\app\\src\\main.ts");
+  assert.equal(repoFilePath("C:/Users/ada/app", "src/deep"), "C:\\Users\\ada\\app\\src\\deep");
+  assert.equal(repoFilePath("\\\\server\\share\\app", "a.txt"), "\\\\server\\share\\app\\a.txt");
 });

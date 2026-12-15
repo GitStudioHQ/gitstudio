@@ -2594,6 +2594,13 @@ export interface IpcChannels {
   "editors:setDefault": [{ id: string | null }, EditorsView];
   "editors:addCustom": [{ name: string; command: string }, EditorsView];
   "editors:removeCustom": [{ id: string }, EditorsView];
+  /**
+   * Finder / Explorer / the file manager showing a file or folder of the
+   * current repository's working tree (`path` relative to its root) — a
+   * changed file's menu in the commit details (#172). A path outside the
+   * repository, or gone from it, is refused with a note.
+   */
+  "editors:revealFile": [{ path: string }, OkResult];
   /** Finder / Explorer on the folder (the current repository when absent). */
   "editors:reveal": [{ root?: string } | void, void];
   "settings:get": [void, AppSettingsView];

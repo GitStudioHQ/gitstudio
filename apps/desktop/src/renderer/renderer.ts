@@ -74,7 +74,7 @@ import { ReadonlyFileView } from "./readonlyFileView";
 import { renderMarkdown } from "./markdown";
 import { renderAssistant, seedAssistantGoal } from "./assistant";
 import { aiModelsCard, agentAccessCard } from "./aiSettings";
-import { openInButton, openWorkingFile, REVEAL_LABEL } from "./openIn";
+import { openInButton, openWorkingFile, REVEAL_LABEL, revealWorkingFile } from "./openIn";
 import { diffDefaults, setDiffDefaults } from "./diffDefaults";
 import type { DiffWhitespace } from "./diffDefaults";
 import { waitForGit } from "./noGit";
@@ -167,6 +167,8 @@ import type {
   RefMenuRequest,
   SelectionFileRequest,
 } from "@gitstudio/webview-ui/commit-details";
+import type { FileActionRequest } from "@gitstudio/host-bridge/commitDetailsProtocol";
+import { repoFilePath } from "../shared/repoGrouping";
 import type {
   BranchInfo,
   ChangedFile,
@@ -11105,6 +11107,7 @@ class App {
     panel.addEventListener("gs-workspace-file-open", (e) => {
       void openWorkingFile((e as CustomEvent<{ path: string }>).detail.path);
     });
+    this.wireFileMenu(panel);
     panel.addEventListener("gs-copy", (e) => {
       const detail = (e as CustomEvent).detail as { text: string };
       void copyText(detail.text, "Copied.");
@@ -11170,6 +11173,37 @@ class App {
     this.setGraphDetailsVisible(true);
   }
 
+
+  /**
+   * A changed file's or folder's context menu in the details pane (#172) —
+   * one wiring for one commit's files (renderDetails) and several commits'
+   * (showSelection): the working-tree file, Finder / Explorer, and its path.
+   * Open Changes and Expand / Collapse All are the pane's own. No Show File
+   * History: the app has no history of a file to show.
+   */
+  private wireFileMenu(panel: CommitDetailsEl): void {
+    panel.fileActions = ["openFile", "revealInOS", "copyPath", "copyRelativePath"];
+    panel.revealInOSLabel = REVEAL_LABEL;
+    panel.addEventListener("gs-file-action", (e) => {
+      const d = (e as CustomEvent<FileActionRequest>).detail;
+      switch (d.action) {
+        case "openFile":
+          if (!d.dir) void openWorkingFile(d.path);
+          break;
+        case "revealInOS":
+          void revealWorkingFile(d.path);
+          break;
+        case "copyPath": {
+          const root = this.currentRepo?.root;
+          if (root) void copyText(repoFilePath(root, d.path), l10n.t("Copied the path."));
+          break;
+        }
+        case "copyRelativePath":
+          void copyText(d.path, l10n.t("Copied the path."));
+          break;
+      }
+    });
+  }
 
   /** Tear down the in-view commit diff: dispose the editor, drop the pane,
    *  give the graph its width back. */
@@ -11552,6 +11586,7 @@ class App {
     panel.addEventListener("gs-workspace-file-open", (e) => {
       void openWorkingFile((e as CustomEvent<{ path: string }>).detail.path);
     });
+    this.wireFileMenu(panel);
     panel.addEventListener("gs-selection-action", (e) => {
       const d = (e as CustomEvent<{ id: string; shas: string[] }>).detail;
       void this.runMany(d.id as ManyAction, d.shas);

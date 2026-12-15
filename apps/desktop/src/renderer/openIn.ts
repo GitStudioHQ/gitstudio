@@ -58,6 +58,20 @@ export async function openWorkingFile(path: string): Promise<void> {
   }
 }
 
+/**
+ * One changed file or folder of the current repository's working tree, shown
+ * in Finder / Explorer / the file manager — the commit details' file menu
+ * (#172). One gone from the working tree since is a note, not an error.
+ */
+export async function revealWorkingFile(path: string): Promise<void> {
+  try {
+    const r = await host.invoke("editors:revealFile", { path });
+    if (!r.ok && r.message) toast(r.message, r.expected ? "info" : "error");
+  } catch (e) {
+    toast(e instanceof Error ? e.message : String(e), "error");
+  }
+}
+
 const isMac = navigator.platform.toLowerCase().includes("mac");
 const isWin = navigator.platform.toLowerCase().startsWith("win");
 export const REVEAL_LABEL = isMac

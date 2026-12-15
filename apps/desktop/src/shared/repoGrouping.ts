@@ -119,6 +119,18 @@ export function relativePath(outer: string, inner: string): string {
   return normalizePath(inner).slice(normalizePath(outer).length + 1);
 }
 
+/**
+ * A file of a repository as its absolute path, in the root's own spelling:
+ * `rel` is as git shows it (forward slashes), and on a Windows root (C:\…,
+ * \\server\…) its slashes become backslashes, as Explorer and every
+ * Windows app expects a pasted path — the commit details' Copy Path (#172).
+ */
+export function repoFilePath(root: string, rel: string): string {
+  const windows = /^[A-Za-z]:[\\/]|^\\\\/.test(root);
+  const base = root.replace(/[\\/]+$/, "");
+  return windows ? `${base}\\${rel}`.replace(/\//g, "\\") : `${base}/${rel}`;
+}
+
 /** Both numbers a folder head needs, and they are not the same number. */
 export interface FolderCounts {
   /**

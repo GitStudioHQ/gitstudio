@@ -816,6 +816,92 @@ test("a file's working-tree copy opens as itself; one gone from the working tree
   assert.equal(kit.ran.filter((c) => c.command === "vscode.open").length, 1, "nothing opened for a file that is gone");
 });
 
+// ── A changed file's menu (#172) ─────────────────────────────────────────────
+
+test("a file's menu copies its path whole, or as git shows it, and says so in the status bar", async () => {
+  const { r, entry } = history();
+  const g = track(open(entry));
+  await g.nth("graphInit", 1);
+  g.w.send({ type: "fileAction", action: "copyPath", path: "one.txt", dir: false });
+  await kit.until(() => kit.clip.text, "copied");
+  assert.equal(normalize(kit.clip.text), join(r.dir, "one.txt"), "the absolute path, whole — not doCopy's short form");
+  const said = kit.said.filter((s) => s.kind === "status").map((s) => s.text);
+  assert.deepEqual(said, ["$(check) Copied the path."]);
+  assert.equal(kit.said.filter((s) => s.kind !== "status").length, 0, "no toast for a copy");
+
+  g.w.send({ type: "fileAction", action: "copyRelativePath", path: "src/deep/a.ts", dir: false });
+  await kit.until(() => kit.clip.text === "src/deep/a.ts", "the relative path copied");
+  // A folder's path is copied the same way: it need not be on disk to be named.
+  g.w.send({ type: "fileAction", action: "copyPath", path: "src/deep", dir: true });
+  await kit.until(() => kit.clip.text.endsWith("deep"), "the folder's path copied");
+  assert.equal(normalize(kit.clip.text), join(r.dir, "src", "deep"));
+});
+
+test("a file's menu refuses a path that is not one inside the repository, whatever it asks", async () => {
+  const { entry } = history();
+  const g = track(open(entry));
+  await g.nth("graphInit", 1);
+  const escapes = ["../outside.txt", "a/../../outside.txt", "/etc/passwd", "C:/Windows/win.ini", "..", ""];
+  for (const path of escapes) {
+    for (const action of ["copyPath", "copyRelativePath", "openFile", "reveal", "revealInOS", "history"]) {
+      g.w.send({ type: "fileAction", action, path, dir: false });
+    }
+  }
+  // The last of them is answered before this one, which is in the repository.
+  g.w.send({ type: "fileAction", action: "copyRelativePath", path: "one.txt", dir: false });
+  await kit.until(() => kit.clip.text === "one.txt", "the good one copied");
+  assert.deepEqual(kit.ran, [], "nothing opened or revealed");
+  assert.deepEqual(kit.said.filter((s) => s.kind !== "status"), [], "and nothing to say about a path that was never in it");
+});
+
+test("Reveal is the Explorer view's for a file in the workspace, the OS's file manager otherwise; Open File and Show File History act on the file", async () => {
+  const { r, entry } = history();
+  const g = track(open(entry));
+  await g.nth("graphInit", 1);
+  const ran = (command: string) => kit.ran.filter((c) => c.command === command).map((c) => normalize((c.args[0] as any).fsPath));
+
+  // The repository is not in the workspace's folders: the Explorer view has no row for it.
+  g.w.send({ type: "fileAction", action: "reveal", path: "one.txt", dir: false });
+  await kit.until(() => ran("revealFileInOS").length === 1, "revealed in the OS");
+  assert.deepEqual(ran("revealFileInOS"), [join(r.dir, "one.txt")]);
+  assert.deepEqual(ran("revealInExplorer"), []);
+
+  kit.workspaceFolderPaths.push(r.dir);
+  g.w.send({ type: "fileAction", action: "reveal", path: "one.txt", dir: false });
+  await kit.until(() => ran("revealInExplorer").length === 1, "revealed in the Explorer view");
+  assert.deepEqual(ran("revealInExplorer"), [join(r.dir, "one.txt")]);
+  g.w.send({ type: "fileAction", action: "revealInOS", path: "one.txt", dir: false });
+  await kit.until(() => ran("revealFileInOS").length === 2, "the file manager, when asked for it");
+  assert.deepEqual(ran("revealFileInOS"), [join(r.dir, "one.txt"), join(r.dir, "one.txt")]);
+
+  g.w.send({ type: "fileAction", action: "openFile", path: "two.txt", dir: false });
+  await kit.until(() => ran("vscode.open").length === 1, "opened");
+  assert.deepEqual(ran("vscode.open"), [join(r.dir, "two.txt")]);
+
+  g.w.send({ type: "fileAction", action: "history", path: "two.txt", dir: false });
+  await kit.until(() => ran("gitstudio.openFileAtRevision").length === 1, "its history");
+  const history_ = kit.ran.find((c) => c.command === "gitstudio.openFileAtRevision")!;
+  assert.equal((history_.args[0] as any).scheme, "file", "on the file, by its URI — not the active editor's");
+  assert.deepEqual(ran("gitstudio.openFileAtRevision"), [join(r.dir, "two.txt")]);
+
+  // A folder has no file to open and no history of its own; it reveals.
+  kit.ran.length = 0;
+  g.w.send({ type: "fileAction", action: "history", path: "sub", dir: true });
+  g.w.send({ type: "fileAction", action: "openFile", path: "sub", dir: true });
+  r.write("marker.txt", "m\n");
+  g.w.send({ type: "fileAction", action: "revealInOS", path: "marker.txt", dir: false });
+  await kit.until(() => ran("revealFileInOS").length === 1, "the marker revealed");
+  assert.deepEqual(kit.ran.map((c) => c.command), ["revealFileInOS"], "a folder's history or Open File does nothing");
+
+  // A file gone from the working tree since is said in words, and nothing is revealed.
+  r.git("rm", "-q", "one.txt");
+  g.w.send({ type: "fileAction", action: "reveal", path: "one.txt", dir: false });
+  const note = await kit.until(() => kit.said.find((s) => s.text.includes("in the working tree")), "said");
+  assert.equal(note.kind, "info");
+  assert.match(note.text, /: one\.txt\.$/);
+  assert.equal(kit.ran.length, 1, "nothing more revealed");
+});
+
 // ── Revealing ────────────────────────────────────────────────────────────────
 
 test("a reveal before the rows land waits for them; the details dock opens on it", async () => {

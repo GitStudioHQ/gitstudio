@@ -29,6 +29,8 @@ export const said: Said[] = [];
 export const ran: { command: string; args: unknown[] }[] = [];
 export const opened: string[] = [];
 export const clip = { text: "" };
+/** The workspace's folders, by path: what getWorkspaceFolder finds a file in. A test sets them. */
+export const workspaceFolderPaths: string[] = [];
 /** How a notification with buttons is answered: the label to "click", or undefined. */
 export const notifyAnswer: { fn: (s: Said) => string | undefined } = { fn: () => undefined };
 
@@ -361,6 +363,10 @@ const stub: Record<string, unknown> = {
     },
     textDocuments: [],
     workspaceFolders: [],
+    getWorkspaceFolder: (u: FakeUri) => {
+      const folder = workspaceFolderPaths.find((p) => u.fsPath === p || u.fsPath.startsWith(`${p}/`));
+      return folder === undefined ? undefined : { uri: mkUri("file", folder), name: folder, index: 0 };
+    },
     // The real disk under the test repository: what is there, is there.
     fs: {
       stat: async (u: FakeUri) => statSync(u.fsPath),
@@ -419,6 +425,7 @@ export function resetRecords(): void {
   opened.length = 0;
   asked.length = 0;
   clip.text = "";
+  workspaceFolderPaths.length = 0;
   dialog.confirm = true;
   dialog.pick = undefined;
   dialog.input = undefined;

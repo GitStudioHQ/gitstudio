@@ -21,6 +21,21 @@ All notable changes to **GitStudio** are documented here. This project adheres t
   then offers to switch you back. A branch that already has everything says
   so, and one checked out in another worktree says where.
   ([#173](https://github.com/GitStudioHQ/gitstudio/issues/173))
+- **A menu for a changed file or folder in the Commit Graph's details.**
+  Right-clicking a file under Files changed — for one commit or for several
+  selected — offers Open Changes, Open File, Reveal in Explorer View (or in
+  the operating system's file manager when the repository is outside the
+  workspace), Reveal in Finder / File Explorer / File Manager, Copy Path,
+  Copy Relative Path and Show File History; a folder in the tree offers
+  Expand All Folders and Collapse All Folders for everything under it, and
+  its reveal and copy items. Shift+F10 or the menu key opens it from the
+  keyboard. It used to show only the browser's Cut, Copy and Paste.
+  ([#172](https://github.com/GitStudioHQ/gitstudio/issues/172))
+
+### Fixed
+- Show File History run on a file — from the Explorer or an editor's title —
+  shows that file's history, not the history of whichever file is open in the
+  active editor.
 
 ## [1.27.0] - 2026-12-04
 

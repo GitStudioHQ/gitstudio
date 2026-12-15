@@ -19,7 +19,9 @@ import { hostTokens } from "./styles/hostTokens";
 import { gravatarUrl, avatarHue, authorInitials, onGravatarChange } from "./graph/avatar";
 import { absTime } from "./graph/format";
 import { refLabel } from "@gitstudio/host-bridge/graphRefFilter";
+import { atPoint, closeOnFocusLeave, fitMenu, type MenuAnchor } from "./menuFit";
 import {
+  foldersUnder,
   listRows,
   onFilesLayoutChange,
   readFilesLayout,
@@ -33,6 +35,8 @@ import type {
   CommitDetailsPayload,
   CommitDetailsActionId,
   CommitFileChange,
+  FileActionId,
+  FileActionRequest,
   WireRef,
 } from "@gitstudio/host-bridge/commitDetailsProtocol";
 import type { CombinedChanges, CombinedFileChange } from "@gitstudio/host-bridge/git";
@@ -172,6 +176,36 @@ export function selectionKey(shas: readonly string[]): string {
 /** The Files list of the selection summary (#161): one group of its own. */
 const SELECTION_FILES = "selection";
 
+/**
+ * How "show it in the OS's file manager" reads on this platform, by the
+ * editor's own words for it — the host can say otherwise (revealInOSLabel).
+ */
+export function osRevealLabel(platform: string = typeof navigator === "undefined" ? "" : navigator.platform): string {
+  const p = platform.toLowerCase();
+  return p.includes("mac")
+    ? l10n.t("Reveal in Finder")
+    : p.startsWith("win")
+      ? l10n.t("Reveal in File Explorer")
+      : l10n.t("Reveal in File Manager");
+}
+
+/** The row a file menu is open for (#172), and where it opened. */
+interface FileMenuState {
+  group: string;
+  /** The row's key in its list (FilesRow.key): focus goes back to it. */
+  key: string;
+  path: string;
+  /** The row's file; a folder row has none. */
+  file?: CommitFileChange;
+  wip: boolean;
+  anchor: MenuAnchor;
+  /** Fitted where it belongs, and its first item focused, once it rendered. */
+  placed: boolean;
+}
+
+/** One item of a file menu; "sep" draws a line between groups. */
+type FileMenuItem = { id: FileActionId | "openChanges" | "expandAll" | "collapseAll"; label: string; icon: string } | "sep";
+
 /** `gs-selection-action`'s detail: an action picked for these commits. */
 export interface SelectionActionRequest {
   id: string;
@@ -185,6 +219,8 @@ export class CommitDetails extends LitElement {
     selection: { attribute: false },
     refMenu: { attribute: false },
     openWorkspaceFile: { attribute: false },
+    fileActions: { attribute: false },
+    revealInOSLabel: { attribute: false },
   };
 
   declare details: CommitDetailsPayload | null;
@@ -202,6 +238,15 @@ export class CommitDetails extends LitElement {
    * A host that cannot leaves it off, and the rows carry no such button.
    */
   declare openWorkspaceFile: boolean;
+  /**
+   * What a file's or folder's context menu can ask this host for (#172),
+   * emitted as `gs-file-action` (FileActionRequest). An item the host does
+   * not list is not in the menu. Open Changes and a folder's Expand / Collapse
+   * All Folders are the pane's own and always there.
+   */
+  declare fileActions: readonly FileActionId[];
+  /** The `revealInOS` item's name, as this host's platform words it. */
+  declare revealInOSLabel: string;
 
   /** Containment ("in N branches") is per-commit and lazily fetched. */
   private containsState: "idle" | "loading" | "done" = "idle";
@@ -247,6 +292,12 @@ export class CommitDetails extends LitElement {
   private keepFocusOnOpen = false;
   /** The lists the open file's row is lit in, worked out once per paint (litGroupsFor). */
   private litGroups: ReadonlySet<string> = new Set();
+  /** Each list's files, as last drawn — what a folder's Expand / Collapse All walks. */
+  private groupFiles = new Map<string, readonly CommitFileChange[]>();
+  /** The open file or folder menu (#172), if any. */
+  private fileMenu: FileMenuState | null = null;
+  /** Stops closing the file menu when focus leaves the page. */
+  private stopFileMenuLeave: (() => void) | undefined;
 
   constructor() {
     super();
@@ -254,10 +305,23 @@ export class CommitDetails extends LitElement {
     this.selection = null;
     this.refMenu = false;
     this.openWorkspaceFile = false;
+    this.fileActions = [];
+    this.revealInOSLabel = osRevealLabel();
   }
 
   /** Selecting a different commit invalidates the containment answer. */
   willUpdate(changed: Map<string, unknown>): void {
+    // Another commit or selection: a menu open on the last one's row goes.
+    // (The working tree's refreshes keep it: same sha. A row they take away
+    // takes its menu with it — placeFileMenu.)
+    if (this.fileMenu && (changed.has("details") || changed.has("selection"))) {
+      const onSelection = this.fileMenu.group === SELECTION_FILES;
+      const was = onSelection ? this.selectionFilesKey : this.filesSha;
+      const now = this.showsSelection()
+        ? onSelection ? selectionKey(this.selection!.commits.map((c) => c.sha)) : undefined
+        : onSelection ? undefined : this.details?.sha;
+      if (was !== now) this.closeFileMenu();
+    }
     // Another commit's files: its folders all open, and its first row is the
     // Tab stop. The working tree keeps both through its refreshes (same sha).
     if (changed.has("details") && this.details?.sha !== this.filesSha) {
@@ -333,6 +397,7 @@ export class CommitDetails extends LitElement {
    */
   updated(): void {
     this.syncFilesTabStops();
+    this.placeFileMenu();
     // The summary of several commits asks nothing of the host.
     if (this.showsSelection()) return;
     const d = this.details;
@@ -405,6 +470,7 @@ export class CommitDetails extends LitElement {
     this.disposeGravatar = undefined;
     this.disposeFilesLayout?.();
     this.disposeFilesLayout = undefined;
+    this.closeFileMenu();
   }
 
   connectedCallback(): void {
@@ -1049,6 +1115,57 @@ export class CommitDetails extends LitElement {
          said which actions apply, so nothing below it moves when they land. */
       .sum .actions { min-height: 35px; box-sizing: border-box; align-content: flex-start; }
       :host([compact]) .sum .actions { min-height: 31px; }
+      /* ── A file's or folder's context menu (#172) ───────────────────
+         The graph's commit menu's shell (gh-pop gh-ctx): fixed, fitted into
+         the view by measure (menuFit.ts), never taller than the view. */
+      .fmenu {
+        position: fixed; left: 0; top: 0; z-index: 30;
+        box-sizing: border-box;
+        min-width: 200px;
+        max-width: min(320px, calc(100vw - 12px));
+        max-height: calc(100vh - 12px);
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        padding: 5px;
+        border-radius: 8px;
+        background: var(--vscode-menu-background,
+          color-mix(in srgb, var(--vscode-foreground) 6%, var(--vscode-editor-background)));
+        border: 1px solid var(--vscode-menu-border,
+          color-mix(in srgb, var(--vscode-foreground) 18%, transparent));
+        box-shadow: 0 6px 22px color-mix(in srgb, #000 38%, transparent);
+        color: var(--vscode-menu-foreground, var(--vscode-foreground));
+        animation: fmenu-in 120ms ease;
+      }
+      @keyframes fmenu-in {
+        from { opacity: 0; transform: translateY(-3px); }
+        to { opacity: 1; transform: translateY(0); }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .fmenu { animation: none; }
+      }
+      .fmenu-item {
+        appearance: none;
+        display: flex; align-items: center; gap: 8px;
+        width: 100%; height: 28px; padding: 0 8px;
+        border: none; border-radius: 5px;
+        background: transparent; color: inherit;
+        font-family: var(--vscode-font-family); font-size: 12px;
+        text-align: left; cursor: pointer;
+      }
+      .fmenu-item:hover,
+      .fmenu-item:focus-visible {
+        background: var(--vscode-menu-selectionBackground, var(--vscode-list-hoverBackground));
+        color: var(--vscode-menu-selectionForeground, var(--vscode-foreground));
+        outline: none;
+      }
+      .fmenu-item .codicon { flex: 0 0 auto; font-size: 14px; }
+      .fmenu-item .lbl { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .fmenu-sep {
+        height: 1px; margin: 4px;
+        background: color-mix(in srgb, var(--vscode-foreground) 12%, transparent);
+      }
+      /* The row a menu is open for says so, as VS Code's lists do. */
+      .file.has-menu { outline: 1px solid var(--gs-accent); outline-offset: -1px; }
       /* What the summary's Files list is (#161), when that needs saying. */
       .sel-note { color: var(--gs-fg-muted); font-size: 11.5px; line-height: 1.45; margin: 2px 0 6px; }
     `,
@@ -1075,6 +1192,12 @@ export class CommitDetails extends LitElement {
   }
 
   render() {
+    // The file menu (#172) is drawn over the pane, outside the scroller that
+    // clips (and, in the wide layout, contains) the rows it opens from.
+    return html`${this.paneHtml()}${this.fileMenuHtml()}`;
+  }
+
+  private paneHtml() {
     if (this.showsSelection()) {
       return this.selectionHtml(this.selection!);
     }
@@ -1663,8 +1786,9 @@ export class CommitDetails extends LitElement {
   private filesList(group: string, label: string, files: CommitFileChange[], wip: boolean) {
     const tree = this.filesLayout === "tree";
     const rows = tree ? treeRows(files, this.closedDirs.get(group)) : listRows(files);
+    this.groupFiles.set(group, files);
     return html`<div class="ftree" role="tree" aria-label=${label} data-group=${group}
-      @keydown=${this.onFilesKey} @focusin=${this.onFilesFocus}>
+      @keydown=${this.onFilesKey} @focusin=${this.onFilesFocus} @contextmenu=${this.onFilesContextMenu}>
       ${repeat(
         rows,
         (r) => r.key,
@@ -1678,7 +1802,7 @@ export class CommitDetails extends LitElement {
   private dirRow(group: string, r: FolderRow) {
     const t = r.tally;
     return html`<div
-      class="file dir"
+      class="file dir ${this.hasFileMenu(group, r.key) ? "has-menu" : ""}"
       role="treeitem"
       tabindex="-1"
       data-key=${r.key}
@@ -1765,6 +1889,16 @@ export class CommitDetails extends LitElement {
       to.scrollIntoView({ block: "nearest" });
     };
     const k = e.key;
+    // The row's context menu from the keyboard (#172): the menu key, or
+    // Shift+F10 — here, above where a Shift-modified key is passed over.
+    if (k === "ContextMenu" || (k === "F10" && e.shiftKey)) {
+      e.preventDefault();
+      const name = row.querySelector(".fname")?.getBoundingClientRect();
+      const box = row.getBoundingClientRect();
+      const left = name ? name.left : box.left;
+      this.openFileMenu(list, row, { left, top: box.top, right: left, bottom: box.bottom });
+      return;
+    }
     if (k === "ArrowDown" || k === "ArrowUp" || k === "Home" || k === "End" || k === "PageDown" || k === "PageUp") {
       e.preventDefault();
       // A page is what the pane shows of the list: measured on the box that
@@ -1813,6 +1947,210 @@ export class CommitDetails extends LitElement {
       }
     }
   };
+
+  // ── A file's or folder's context menu (#172) ───────────────────────────────
+
+  /** A right-click on a row opens its menu; anywhere else in the list, the browser's own. */
+  private onFilesContextMenu = (e: MouseEvent): void => {
+    const list = e.currentTarget as HTMLElement;
+    const row = (e.target as Element | null)?.closest?.<HTMLElement>('[role="treeitem"]');
+    if (!row || !list.contains(row)) return;
+    e.preventDefault();
+    // The menu key fires this too, after its keydown opened the menu: one menu.
+    if (this.hasFileMenu(list.dataset.group ?? "files", row.dataset.key ?? "")) return;
+    this.openFileMenu(list, row, atPoint(e.clientX, e.clientY));
+  };
+
+  private hasFileMenu(group: string, key: string): boolean {
+    return this.fileMenu?.group === group && this.fileMenu.key === key;
+  }
+
+  /** Open `row`'s menu beside `anchor`. Its first item takes the keyboard once it is drawn (placeFileMenu). */
+  private openFileMenu(list: HTMLElement, row: HTMLElement, anchor: MenuAnchor): void {
+    const group = list.dataset.group ?? "files";
+    const key = row.dataset.key;
+    if (!key) return;
+    const dir = row.dataset.dir;
+    const path = dir ?? key.slice(2);
+    const file = dir === undefined ? this.groupFiles.get(group)?.find((f) => f.path === path) : undefined;
+    if (dir === undefined && !file) return;
+    this.closeFileMenu();
+    // The row is where the keyboard comes back to, and its list's Tab stop.
+    if (this.shadowRoot?.activeElement !== row) row.focus({ preventScroll: true });
+    const wip = group !== SELECTION_FILES && this.details?.kind === "wip";
+    this.fileMenu = { group, key, path, file, wip, anchor, placed: false };
+    // A pointer going down anywhere but the menu closes it, as every menu here
+    // does; a click in another editor or app never reaches the page, and focus
+    // leaving it is the sign of that (closeOnFocusLeave, #103).
+    document.addEventListener("pointerdown", this.onDocPointerDown, true);
+    this.stopFileMenuLeave = closeOnFocusLeave(() => this.closeFileMenu());
+    this.requestUpdate();
+  }
+
+  private onDocPointerDown = (e: PointerEvent): void => {
+    const menu = this.renderRoot.querySelector(".fmenu");
+    if (menu && e.composedPath().includes(menu)) return;
+    this.closeFileMenu();
+  };
+
+  /** Close the file menu; `refocus` hands the keyboard back to its row. */
+  private closeFileMenu(refocus = false): void {
+    document.removeEventListener("pointerdown", this.onDocPointerDown, true);
+    this.stopFileMenuLeave?.();
+    this.stopFileMenuLeave = undefined;
+    const m = this.fileMenu;
+    if (!m) return;
+    this.fileMenu = null;
+    this.requestUpdate();
+    if (refocus) this.rowFor(m.group, m.key)?.focus({ preventScroll: true });
+  }
+
+  /** A list's row by its key, while it is drawn. */
+  private rowFor(group: string, key: string): HTMLElement | undefined {
+    const list = [...this.renderRoot.querySelectorAll<HTMLElement>(".ftree")].find((l) => (l.dataset.group ?? "files") === group);
+    return [...(list?.querySelectorAll<HTMLElement>('[role="treeitem"]') ?? [])].find((r) => r.dataset.key === key);
+  }
+
+  /**
+   * Once the menu is drawn: put it where it fits (menuFit.ts, #103) and give
+   * its first item the keyboard — after a right-click too, so Escape and the
+   * arrows work at once; only a key shows the focus ring (:focus-visible).
+   * A row gone from the list (the working tree refreshed) takes its menu with it.
+   */
+  private placeFileMenu(): void {
+    const m = this.fileMenu;
+    if (!m) return;
+    if (!this.rowFor(m.group, m.key)) {
+      this.closeFileMenu();
+      return;
+    }
+    if (m.placed) return;
+    const menu = this.renderRoot.querySelector<HTMLElement>(".fmenu");
+    if (!menu) return;
+    // Not under the desktop's terminal dock, an overlay over the pane's foot
+    // that publishes its height as --dock-reserve (as the graph's menus read it).
+    const dock = parseFloat(getComputedStyle(this).getPropertyValue("--dock-reserve")) || 0;
+    const bottomReserve = dock > 0 ? Math.max(0, window.innerHeight - (this.getBoundingClientRect().bottom - dock)) : 0;
+    fitMenu(menu, m.anchor, { bottomReserve });
+    m.placed = true;
+    menu.querySelector<HTMLElement>(".fmenu-item")?.focus();
+  }
+
+  /**
+   * What the menu offers for its row: only what this host can do (fileActions),
+   * and only what makes sense for the row. A deleted file has no working-tree
+   * copy to open or reveal; a folder has no changes or history of its own to
+   * open, and opens and closes its whole subtree instead.
+   */
+  private fileMenuItems(m: FileMenuState): FileMenuItem[] {
+    const can = (a: FileActionId): boolean => this.fileActions.includes(a);
+    const dir = !m.file;
+    const there = !dir ? m.file!.status !== "D" : true;
+    const groups: (FileMenuItem | false)[][] = [
+      dir
+        ? [
+            { id: "expandAll", label: l10n.t("Expand All Folders"), icon: "chevron-down" },
+            { id: "collapseAll", label: l10n.t("Collapse All Folders"), icon: "chevron-right" },
+          ]
+        : [
+            { id: "openChanges", label: l10n.t("Open Changes"), icon: "git-compare" },
+            can("openFile") && there && { id: "openFile", label: l10n.t("Open File"), icon: "go-to-file" },
+          ],
+      [
+        can("reveal") && there && { id: "reveal", label: l10n.t("Reveal in Explorer View"), icon: "file" },
+        can("revealInOS") && there && { id: "revealInOS", label: this.revealInOSLabel, icon: "folder-opened" },
+      ],
+      [
+        can("copyPath") && { id: "copyPath", label: l10n.t("Copy Path"), icon: "copy" },
+        can("copyRelativePath") && { id: "copyRelativePath", label: l10n.t("Copy Relative Path"), icon: "copy" },
+      ],
+      [!dir && can("history") && { id: "history", label: l10n.t("Show File History"), icon: "history" }],
+    ];
+    const out: FileMenuItem[] = [];
+    for (const g of groups) {
+      const items = g.filter((i): i is FileMenuItem => !!i);
+      if (!items.length) continue;
+      if (out.length) out.push("sep");
+      out.push(...items);
+    }
+    return out;
+  }
+
+  private fileMenuHtml() {
+    const m = this.fileMenu;
+    if (!m) return nothing;
+    const name = m.path.slice(m.path.lastIndexOf("/") + 1);
+    return html`<div class="fmenu" role="menu" aria-label=${l10n.t("Actions for {0}", name)}
+      @keydown=${this.onFileMenuKey} @contextmenu=${(e: Event) => e.preventDefault()}>
+      ${this.fileMenuItems(m).map((it) =>
+        it === "sep"
+          ? html`<div class="fmenu-sep" role="separator"></div>`
+          : html`<button class="fmenu-item" type="button" role="menuitem" tabindex="-1" data-action=${it.id}
+              @click=${() => this.pickFileMenu(it.id)}>
+              <span class="codicon codicon-${it.icon}" aria-hidden="true"></span><span class="lbl">${it.label}</span>
+            </button>`,
+      )}
+    </div>`;
+  }
+
+  /** ↑ ↓ Home End walk the items; Escape and Tab close the menu, the keyboard back on its row. */
+  private onFileMenuKey = (e: KeyboardEvent): void => {
+    // Nothing here is for the page: Escape would close the details dock too.
+    e.stopPropagation();
+    const items = [...this.renderRoot.querySelectorAll<HTMLElement>(".fmenu-item")];
+    const i = items.indexOf(this.shadowRoot?.activeElement as HTMLElement);
+    const n = items.length;
+    switch (e.key) {
+      case "Escape":
+      case "Tab":
+        e.preventDefault();
+        this.closeFileMenu(true);
+        return;
+      case "ArrowDown":
+      case "ArrowUp":
+        e.preventDefault();
+        items[i < 0 ? (e.key === "ArrowDown" ? 0 : n - 1) : (i + (e.key === "ArrowDown" ? 1 : n - 1)) % n]?.focus();
+        return;
+      case "Home":
+      case "End":
+        e.preventDefault();
+        items[e.key === "Home" ? 0 : n - 1]?.focus();
+        return;
+      case "ContextMenu":
+      case "F10":
+        e.preventDefault();
+        return;
+    }
+  };
+
+  private pickFileMenu(id: Exclude<FileMenuItem, "sep">["id"]): void {
+    const m = this.fileMenu;
+    if (!m) return;
+    this.closeFileMenu(true);
+    if (id === "openChanges") {
+      if (m.file) this.openFileRow(m.file, m.wip, m.group);
+      return;
+    }
+    if (id === "expandAll" || id === "collapseAll") {
+      this.setFoldersOpen(m.group, m.path, id === "expandAll");
+      return;
+    }
+    this.emit("gs-file-action", { action: id, path: m.path, dir: !m.file, group: m.group } satisfies FileActionRequest);
+  }
+
+  /** Open, or close, `folder` and every folder under it. */
+  private setFoldersOpen(group: string, folder: string, open: boolean): void {
+    let closed = this.closedDirs.get(group);
+    if (!closed) {
+      closed = new Set();
+      this.closedDirs.set(group, closed);
+    }
+    for (const p of foldersUnder(this.groupFiles.get(group) ?? [], folder)) {
+      if (open) closed.delete(p);
+      else closed.add(p);
+    }
+    this.requestUpdate();
+  }
 
   /** A file row was clicked (or Enter / Space): it is the open file now, and the host opens its diff. */
   private openFileRow(f: CommitFileChange, wip: boolean, group: string): void {
@@ -1887,7 +2225,7 @@ export class CommitDetails extends LitElement {
         : f.oldPath
       : "";
     return html`<div
-      class="file ${f.status === "D" ? "deleted" : ""} ${active ? "active" : ""}"
+      class="file ${f.status === "D" ? "deleted" : ""} ${active ? "active" : ""} ${this.hasFileMenu(group, place.key) ? "has-menu" : ""}"
       role="treeitem"
       tabindex="-1"
       data-key=${place.key}

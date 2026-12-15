@@ -445,6 +445,33 @@ test("Show File History offers the file's history and opens the picked commit's 
   assert.equal(diffs.length, 2, "dismissed, or a choice that isn't there: nothing opens");
 });
 
+test("Show File History invoked on a file is that file's — not the active editor's (#172)", async () => {
+  const f = fixture();
+  threeCommits(f);
+  f.commit("other", "other.txt", "o\n");
+  const nav = new RevisionNavigator(f.repos);
+  reset();
+  // Another file is in the active editor; the command was invoked on f.txt
+  // (a changed file's menu in the Commit Graph, the Explorer's, an editor title's).
+  edit(fileUri(f.dir, "other.txt"));
+  answer = (spec) => (spec.kind === "pick" ? spec.choices[0].id : undefined);
+  await nav.openFileAtRevision(fileUri(f.dir, "f.txt"));
+  assert.equal(asked[0]?.title, "File History — f.txt");
+  assert.equal(diffs.length, 1);
+  assert.equal(side(diffs[0].right).relPath, "f.txt");
+  // No editor open at all: the file it was invoked on still answers.
+  edit(undefined);
+  await nav.openFileAtRevision(fileUri(f.dir, "f.txt"));
+  assert.equal(asked[1]?.title, "File History — f.txt");
+  assert.deepEqual(said("info"), []);
+  // A file in no open repository says so — it never falls back to the active editor's.
+  edit(fileUri(f.dir, "f.txt"));
+  await nav.openFileAtRevision(Uri.file(join(scratch, "elsewhere", "x.txt")) as never);
+  assert.deepEqual(said("info"), ["GitStudio: This file is not inside an open Git repository."]);
+  assert.equal(asked.length, 2, "no history offered for it");
+  nav.dispose();
+});
+
 test("Show File History: a file with no history, or history git can't read, says so", async () => {
   const f = fixture();
   threeCommits(f);

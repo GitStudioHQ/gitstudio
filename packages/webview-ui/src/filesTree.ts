@@ -98,6 +98,25 @@ export function treeRows(files: readonly CommitFileChange[], collapsed: Readonly
   return out;
 }
 
+/**
+ * Every folder of the tree at or under `folder` (by whole path, as a row and
+ * `collapsed` name them): what a folder's Expand All / Collapse All Folders
+ * opens or closes (#172).
+ */
+export function foldersUnder(files: readonly CommitFileChange[], folder: string): string[] {
+  const out: string[] = [];
+  const walk = (nodes: FileTreeNode<CommitFileChange>[]): void => {
+    for (const n of nodes) {
+      if (n.kind !== "dir") continue;
+      if (n.path === folder || n.path.startsWith(`${folder}/`)) out.push(n.path);
+      // Down only where it can lead: into `folder`, or a folder on the way there.
+      if (n.path === folder || n.path.startsWith(`${folder}/`) || folder.startsWith(`${n.path}/`)) walk(n.children);
+    }
+  };
+  walk(fileTree(files));
+  return out;
+}
+
 // ── The choice, remembered ───────────────────────────────────────────────────
 
 /** Beside the pane's other remembered state (gitstudio.details.leftw). */
