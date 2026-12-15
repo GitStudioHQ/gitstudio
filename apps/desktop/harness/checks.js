@@ -12252,6 +12252,47 @@
      * archive box, which says "archive", while the extension had moved on:
      * the same verb, two different pictures.
      */
+    "changes-toolbar-pops-the-latest-stash": async (f) => {
+      const c = check(f);
+      await settle(800);
+      const pop = () => $(".dc-stash-pop");
+      const stash = () => $(".dc-stash");
+      const paths = () => $$(".dc-file").map((row) => row.dataset.path).sort();
+      const before = paths();
+      c.ok(before.length > 0, "there are changed files to stash");
+      c.eq(stash()?.disabled, false, "Stash is enabled with changed files");
+      c.eq(pop()?.disabled, true, "Pop is disabled with no stashes");
+      c.ok(pop()?.querySelector(".codicon-git-stash-pop"), "Pop uses the stash pop glyph");
+      stash()?.click();
+      await settle(800);
+      c.eq(paths().length, 0, "stashing clears the list");
+      c.eq(stash()?.disabled, true, "Stash is disabled once the file list is empty");
+      c.eq(pop()?.disabled, false, "Pop is enabled after stashing");
+      pop()?.click();
+      await settle(800);
+      c.eq(JSON.stringify(paths()), JSON.stringify(before), "popping restores the working changes");
+      c.eq(stash()?.disabled, false, "Stash is enabled again when files return");
+      c.eq(pop()?.disabled, true, "Pop is disabled after removing the last stash");
+    },
+
+    "changes-toolbar-disables-stash-actions-when-both-lists-are-empty": async (f) => {
+      const c = check(f);
+      await settle(800);
+      const stash = $(".dc-stash");
+      const pop = $(".dc-stash-pop");
+      c.eq($$(".dc-file").length, 0, "Changes starts empty");
+      c.eq(stash?.disabled, true, "Stash starts disabled");
+      c.eq(pop?.disabled, true, "Pop starts disabled");
+      const before = window.__GS_INVOKED.length;
+      stash?.click();
+      pop?.click();
+      await settle(250);
+      c.ok(
+        !window.__GS_INVOKED.slice(before).some((r) => r.channel === "stash:save" || r.channel === "stash:pop"),
+        "disabled buttons send no stash mutations",
+      );
+    },
+
     "every-stash-control-wears-the-stash-glyph": async (f) => {
       const c = check(f);
       await settle(1200);

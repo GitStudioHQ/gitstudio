@@ -3233,6 +3233,9 @@ class App {
     st: StashInfo,
     btn: HTMLElement,
   ): Promise<void> {
+    const stillHere = this.whileThisRepo();
+    const refresh = (): Promise<void> =>
+      this.currentView === "changes" ? this.repaintChanges() : this.refreshBranchesSoft();
     if (action === "drop") {
       const ok = await confirmDialog({
         title: l10n.t("Drop {0}?", st.ref),
@@ -3243,7 +3246,7 @@ class App {
         confirmLabel: l10n.t("Drop"),
         danger: true,
       });
-      if (!ok) return;
+      if (!ok || !stillHere()) return;
     }
     await this.refreshInPlace(btn, async () => {
       let fresh: StashInfo[];
@@ -3253,13 +3256,14 @@ class App {
         toast(l10n.t("Couldn't re-read the stash list — nothing was changed."), "error");
         return;
       }
+      if (!stillHere()) return;
       const still = fresh.find((x) => x.ref === st.ref);
       if (!still || (st.sha && still.sha && still.sha !== st.sha)) {
         toast(
           l10n.t("{0} is not the stash it was — the list changed underneath. Refreshed instead.", st.ref),
           "info",
         );
-        await this.refreshBranchesSoft();
+        await refresh();
         return;
       }
       // By SHA, not st.ref: the check above holds only until the request
@@ -3271,6 +3275,7 @@ class App {
         action === "apply" ? "stash:apply" : action === "pop" ? "stash:pop" : "stash:drop",
         st.sha || st.ref,
       );
+      if (!stillHere()) return;
       // Uncommitted changes in the stash's way were asked about (Stash &
       // Retry or Cancel — bridge.ts), and the user cancelled: nothing ran.
       if (r.cancelled) return;
@@ -3284,6 +3289,7 @@ class App {
                 : l10n.t("Couldn't drop {0}.", st.ref)),
           r.expected ? "info" : "error",
         );
+        if (this.currentView === "changes") await refresh();
         return;
       }
       // A drop removes a ref; the commit behind it is untouched, so this is
@@ -3317,7 +3323,7 @@ class App {
           "success",
         );
       }
-      await this.refreshBranchesSoft();
+      await refresh();
     });
   }
 
@@ -7352,8 +7358,9 @@ class App {
     // unlabelled glyph sitting between two text buttons. Label it. Its glyph
     // is codicon's stash one — every stash control here and in the extension
     // wears it (it was an archive box, which says "archive", not "stash").
-    const stashBtn = el("button", "mini-btn") as HTMLButtonElement;
+    const stashBtn = el("button", "mini-btn dc-stash") as HTMLButtonElement;
     stashBtn.append(glyph("git-stash"), span(l10n.t("Stash")));
+    stashBtn.disabled = true;
     // What the button will actually do, captured when its label is written.
     //
     // The label used to be computed from `selectionPaths()` at toolbar-build
@@ -7367,15 +7374,16 @@ class App {
     const syncStashBtn = (): void => {
       stashScope = this.selectionPaths();
       const n = stashScope.length;
-      const label =
-        n === 0
+      const label = stashBtn.disabled
+        ? l10n.t("Working tree clean")
+        : n === 0
           ? l10n.t("Stash all changes…")
           : n === 1
             ? l10n.t("Stash 1 selected file…")
             : l10n.t("Stash {0} selected files…", n);
       stashBtn.title = label;
-      stashBtn.setAttribute("aria-label", label);
-      stashBtn.classList.toggle("is-on", n > 0);
+      stashBtn.setAttribute("aria-label", stashBtn.disabled ? l10n.t("Stash") : label);
+      stashBtn.classList.toggle("is-on", !stashBtn.disabled && n > 0);
     };
     this.syncStashButton = syncStashBtn;
     syncStashBtn();
@@ -7386,7 +7394,15 @@ class App {
       void this.stashPaths(stashScope).then(() => this.clearSelection(lists, selBar));
     });
 
-    toolbar.append(tTitle, tSpacer, modelBtn, reviewBtn, createPrBtn, stageLinesBtn, wsBtn, stashBtn, stageAllBtn, refreshBtn);
+    const popStashBtn = el("button", "mini-btn dc-stash-pop") as HTMLButtonElement;
+    popStashBtn.append(glyph("git-stash-pop"), span(l10n.t("Pop stash")));
+    popStashBtn.disabled = true;
+    popStashBtn.title = l10n.t("Pop — apply and remove");
+    let latestStash: StashInfo | undefined;
+    popStashBtn.addEventListener("click", () => {
+      if (latestStash) void this.stashActLive("pop", latestStash, popStashBtn);
+    });
+    toolbar.append(tTitle, tSpacer, modelBtn, reviewBtn, createPrBtn, stageLinesBtn, wsBtn, stashBtn, popStashBtn, stageAllBtn, refreshBtn);
 
     const body = el("div", "dc-body");
     const lists = el("div", "dc-lists");
@@ -7502,6 +7518,17 @@ class App {
     // and could have been true about a textarea the user has since left.
     const composerHadFocus = document.activeElement?.classList.contains("dc-message") === true;
     this.viewHost.replaceChildren(wrap);
+    const stillHere = this.whileThisRepo();
+    void host.invoke("stash:list", undefined).then(([stash]) => {
+      if (!stillHere() || !wrap.isConnected) return;
+      latestStash = stash;
+      popStashBtn.disabled = !stash;
+      popStashBtn.title = stash
+        ? l10n.t("Pop {0} — apply and remove", stash.message || stash.ref)
+        : l10n.t("No stashes");
+    }).catch(() => {
+      popStashBtn.title = l10n.t("Couldn't re-read the stash list — nothing was changed.");
+    });
     if (composerHadFocus) {
       textarea.focus({ preventScroll: true });
       const caret = this.composerDraft.caret;
@@ -7818,6 +7845,7 @@ class App {
     // What the composer's enable rule needs to know: is there anything here to
     // commit at all. Set on every render, before the empty-tree early return.
     this.changesHaveWork = files.length > 0;
+    stashBtn.disabled = !this.changesHaveWork;
     this.syncCommitEnabled?.();
     // Rebuilt with the rows below, so a shift-range always covers what is on
     // screen rather than what was there before the last stage.

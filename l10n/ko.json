@@ -3241,6 +3241,7 @@
  "Points at {0}'s commit — the tag itself records nothing": "{0}의 커밋을 가리킵니다 — 태그 자체는 아무것도 기록하지 않습니다",
  "Pop": "꺼내기",
  "Pop stash": "스태시 꺼내기",
+ "Pop {0} — apply and remove": "{0} 꺼내기 — 적용 후 제거",
  "Pop — apply and remove": "꺼내기 — 적용 후 제거",
  "Pop “{0}”": "“{0}” 꺼내기",
  "Pop: put these changes back and delete the stash": "꺼내기: 이 변경 내용을 되돌리고 스태시 삭제",

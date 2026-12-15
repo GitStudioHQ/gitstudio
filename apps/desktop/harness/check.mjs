@@ -729,6 +729,8 @@ const CASES = [
   ["a-stash-rows-pop-wears-the-stash-glyph", "branches~click:.gh-seg-btn:nth-child(4)"],
   ["every-stash-control-wears-the-stash-glyph", "branches~click:.gh-seg-btn:nth-child(4)"],
   ["every-stash-control-wears-the-stash-glyph", "changes"],
+  ["changes-toolbar-pops-the-latest-stash", "changes", { extra: "stashroundtrip=1" }],
+  ["changes-toolbar-disables-stash-actions-when-both-lists-are-empty", "changes", { extra: "clean=1&stashroundtrip=1" }],
   ["a-pop-that-keeps-its-stash-says-applied", "branches~click:.gh-seg-btn:nth-child(4)", { extra: "stashkept=1" }],
   ["a-pop-that-keeps-its-stash-leaves-its-page-open", "branches~click:.gh-seg-btn:nth-child(4)~click:.sec-row", { extra: "stashkept=1" }],
   ["the-palette-keeps-your-place-when-results-arrive", "branches~palette"],

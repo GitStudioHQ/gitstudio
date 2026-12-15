@@ -3241,6 +3241,7 @@
  "Points at {0}'s commit — the tag itself records nothing": "Zeigt auf den Commit von {0} — der Tag selbst speichert nichts",
  "Pop": "Pop",
  "Pop stash": "Stash poppen",
+ "Pop {0} — apply and remove": "Pop {0} — anwenden und entfernen",
  "Pop — apply and remove": "Pop — anwenden und entfernen",
  "Pop “{0}”": "„{0}“ poppen",
  "Pop: put these changes back and delete the stash": "Pop: Diese Änderungen zurücklegen und den Stash löschen",
