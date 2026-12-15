@@ -2058,10 +2058,12 @@ export class CommitDetails extends LitElement {
     if (m.placed) return;
     const menu = this.renderRoot.querySelector<HTMLElement>(".fmenu");
     if (!menu) return;
-    // Not under the desktop's terminal dock, an overlay over the pane's foot
-    // that publishes its height as --dock-reserve (as the graph's menus read it).
-    const dock = parseFloat(getComputedStyle(this).getPropertyValue("--dock-reserve")) || 0;
-    const bottomReserve = dock > 0 ? Math.max(0, window.innerHeight - (this.getBoundingClientRect().bottom - dock)) : 0;
+    // A host with a panel right under this pane that a menu must not cover —
+    // the desktop's bottom dock — opts in with `--gs-menu-floor: graph` (as the
+    // graph's menus read it, commit-graph.ts fitCtxMenu): the menu then ends at
+    // the pane's bottom edge. Elsewhere it may use the whole page.
+    const floorAtPane = getComputedStyle(this).getPropertyValue("--gs-menu-floor").trim() === "graph";
+    const bottomReserve = floorAtPane ? Math.max(0, window.innerHeight - this.getBoundingClientRect().bottom) : 0;
     fitMenu(menu, m.anchor, { bottomReserve });
     m.placed = true;
     menu.querySelector<HTMLElement>(".fmenu-item")?.focus();
