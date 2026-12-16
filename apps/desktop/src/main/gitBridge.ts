@@ -2723,6 +2723,7 @@ export class GitBridge {
         }
         return ctx.process.run([
           "push",
+          "--no-follow-tags",
           `--force-with-lease=${fresh.destination}:${fresh.expected}`,
           "--", fresh.remote, `${fresh.local}:${fresh.destination}`,
         ]);

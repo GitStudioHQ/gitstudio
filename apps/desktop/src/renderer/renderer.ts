@@ -4187,6 +4187,7 @@ class App {
     // without it); every label names the branch by the part under refs/heads/
     // — git's short "heads/x" beside a tag "x" is neither (branchRequests.ts).
     const bn = branchName(b);
+    const sameRepo = whileSameRepo();
     const refresh = async (): Promise<void> => {
       bust();
       await this.refreshRefs();
@@ -4211,7 +4212,7 @@ class App {
       } catch (e) {
         toast(cleanErr(e) || l10n.t("Couldn't {0}.", label), "error");
       }
-      await refresh();
+      if (sameRepo()) await refresh();
     };
     const items: MenuItem[] = [];
     const checkout: MenuItem = {
@@ -4247,28 +4248,29 @@ class App {
           host.invoke("branch:push", { fullName: b.fullName }),
         ),
     });
-    if (canPushWithLease(b) && b.upstream) {
-      const upstream = b.upstream;
-      const root = this.currentRepo?.root;
+    if (canPushWithLease(b) && b.upstream && this.currentRepo) {
+      const { root, name } = this.currentRepo;
       items.push({
         label: l10n.t("Force push with lease…"),
-        sub: l10n.t("to {0}", b.upstream),
         icon: "arrow-up",
         onClick: () => void run(l10n.t("force push {0}", bn), (async () => {
           const lease = await host.invoke("branch:planLease", { fullName: b.fullName });
+          if (!sameRepo()) return { ok: false, cancelled: true as const };
           if (!lease || lease.root !== root || lease.upstreamRef !== b.upstreamRef) {
             return { ok: false, expected: true, message: l10n.t("Branch or upstream changed. Review the branch again before pushing.") };
           }
           const confirmed = await confirmDialog({
-            title: l10n.t("Force push with lease?"),
+            title: l10n.t("Force push with lease in {0}?", name),
+            holdWhile: sameRepo,
             message: l10n.t(
               "Replace {0} at {1} with {2} at {3}? This removes {4} from the remote branch, possibly including other people's work. Git will refuse if the remote tip changes.",
-              upstream, lease.expected.slice(0, 10), bn, lease.local.slice(0, 10), plural(lease.behind, "commit"),
+              `${lease.remote}/${lease.destination.slice("refs/heads/".length)}`,
+              lease.expected.slice(0, 10), bn, lease.local.slice(0, 10), plural(lease.behind, "commit"),
             ),
             confirmLabel: l10n.t("Force push with lease"),
             danger: true,
           });
-          if (!confirmed) return { ok: false, cancelled: true as const };
+          if (!confirmed || !sameRepo()) return { ok: false, cancelled: true as const };
           return host.invoke("branch:push", { fullName: b.fullName, lease });
         })()),
       });

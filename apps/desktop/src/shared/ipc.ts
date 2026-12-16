@@ -852,7 +852,7 @@ export interface PushActionResult extends CommitActionResult {
   detached?: true;
 }
 
-/** A branch with remote-tracking context, for the Branches manager. */
+/** Exact repository, destination and tips reviewed before a force push. */
 export interface BranchLease {
   root: string;
   fullName: string;
@@ -864,6 +864,7 @@ export interface BranchLease {
   behind: number;
 }
 
+/** A branch with remote-tracking context, for the Branches manager. */
 export interface BranchInfo {
   /** `%(refname:short)` — for reading. "heads/release" when a tag shares the name. */
   name: string;
@@ -2490,9 +2491,9 @@ export interface IpcChannels {
    */
   "sync:pull": [({ mode?: PullMode } & StashFirst) | void, PullActionResult];
   "sync:push": [{ setUpstream?: boolean; force?: boolean } | void, PushActionResult];
+  "branch:planLease": [{ fullName: string }, BranchLease | null];
   /** Push (or publish) ONE named branch, not just the checked-out one — by
    *  its FULL name (see the branch ops below). */
-  "branch:planLease": [{ fullName: string }, BranchLease | null];
   "branch:push": [{ fullName: string; lease?: BranchLease }, CommitActionResult];
   /**
    * Publish a branch UNDER ITS OWN NAME and track it.

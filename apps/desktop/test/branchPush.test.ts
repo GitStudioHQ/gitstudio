@@ -248,7 +248,10 @@ test("branch leases require divergence and protect a differently named upstream 
     const fresh = await bridge.planLease(ref);
     assert.equal(fresh?.behind, 2);
     assert.ok(fresh);
+    git("config", "push.followTags", "true");
+    git("tag", "-a", "private-tag", "-m", "local only", local);
     const result = await bridge.branchPush(ref, fresh);
+    assert.equal(git("ls-remote", "origin", "refs/tags/private-tag"), "");
     assert.ok(result.ok, result.message);
     assert.equal(git("ls-remote", "origin", "refs/heads/published").split("\t")[0], local);
     assert.equal(git("branch", "--show-current").trim(), "other");
@@ -271,4 +274,36 @@ test("the lease action only appears for local branches diverged from a remote", 
     { upstream: undefined }, { upstreamRef: "refs/heads/main" },
     { fullName: "refs/remotes/origin/topic" },
   ]) assert.equal(canPushWithLease({ ...branch, ...change }), false);
+});
+
+test("a reviewed lease cannot be used in another repository with identical refs", async () => {
+  const { work, remote, git, cleanup } = repoWithRemote();
+  try {
+    const repos = new RepoStore([]);
+    await repos.open(work);
+    const bridge = new GitBridge(repos);
+    const ref = "refs/heads/topic";
+    git("checkout", "-qb", "topic");
+    git("push", "-qu", "origin", "topic");
+    git("commit", "--allow-empty", "-qm", "remote");
+    git("push", "-q", "origin", "topic");
+    git("checkout", "-qb", "local", "HEAD~");
+    git("commit", "--allow-empty", "-qm", "local");
+    git("branch", "-f", "topic", "HEAD");
+    const lease = await bridge.planLease(ref);
+    assert.ok(lease);
+    const other = work + "-other";
+    git("clone", "-q", "-b", "topic", remote, other);
+    git("-C", other, "fetch", "-q", work, "topic");
+    git("-C", other, "reset", "--soft", "FETCH_HEAD");
+    await repos.open(other);
+    const otherLease = await bridge.planLease(ref);
+    assert.ok(otherLease);
+    assert.notEqual(otherLease.root, lease.root);
+    assert.deepEqual(otherLease, { ...lease, root: otherLease.root });
+    assert.equal((await bridge.branchPush(ref, lease)).ok, false);
+    assert.equal(git("ls-remote", "origin", ref).split("\t")[0], lease.expected);
+  } finally {
+    cleanup();
+  }
 });
