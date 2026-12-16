@@ -9,7 +9,7 @@ The VS Code / Cursor extension has its own changelog at
 separately — desktop releases are tagged `app-v*`, extension releases `ext-v*` —
 but they share the same engine, so most Git behaviour lands in both at once.
 
-## [Unreleased]
+## [2.13.0] - 2026-12-16
 
 ### Added
 - **Merge a branch into any branch, not only the one you are on.** "Merge
@@ -32,6 +32,38 @@ but they share the same engine, so most Git behaviour lands in both at once.
   its reveal and copy items. Shift+F10 or the menu key opens it from the
   keyboard. A right-click there used to do nothing.
   ([#172](https://github.com/GitStudioHQ/gitstudio/issues/172))
+- **Fetch, Pull, Push and Publish as separate buttons.** Settings ▸
+  Appearance ▸ "Show separate Fetch, Pull, Push, and Publish buttons" puts
+  each sync action in the top bar on its own, with the commits to pull or
+  push counted on its button, instead of one button and a menu. Thanks to
+  [@billdwhite](https://github.com/billdwhite)
+  ([#170](https://github.com/GitStudioHQ/gitstudio/pull/170)).
+- **Previous and next change in the split diff.** The split view's header has
+  ↑ and ↓ buttons (Shift+F7 / F7), and a diff opens on its first change.
+  Thanks to [@billdwhite](https://github.com/billdwhite)
+  ([#175](https://github.com/GitStudioHQ/gitstudio/pull/175)).
+- **Pop stash from the Changes toolbar.** A Pop stash button beside Stash
+  applies the newest stash and removes it — the way back from a Stash. Stash
+  is disabled while there is nothing to stash, and Pop while there is no
+  stash. Thanks to [@billdwhite](https://github.com/billdwhite)
+  ([#176](https://github.com/GitStudioHQ/gitstudio/pull/176)).
+- **The Branches list shows where you are.** The current branch's row is
+  bold and lit; right-clicking a row opens its menu at the pointer; and
+  ⌘-click (Ctrl-click on Windows and Linux) checks a branch out instead of
+  opening its page. Thanks to [@billdwhite](https://github.com/billdwhite)
+  ([#174](https://github.com/GitStudioHQ/gitstudio/pull/174)).
+
+### Fixed
+- With the bottom panel (terminal, output) open, the view above it could not
+  scroll to its end — the last branches, files or lines sat under the panel.
+  Views now end above it and resize with it. Thanks to
+  [@billdwhite](https://github.com/billdwhite)
+  ([#177](https://github.com/GitStudioHQ/gitstudio/pull/177)).
+- A repository tab kept counting changes you had just committed until the
+  next fetch. It now clears as soon as the files settle, and so do Home's and
+  the Repositories screen's counts. Thanks to
+  [@billdwhite](https://github.com/billdwhite)
+  ([#171](https://github.com/GitStudioHQ/gitstudio/pull/171)).
 
 ## [2.12.0] - 2026-12-04
 
