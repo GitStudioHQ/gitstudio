@@ -454,6 +454,7 @@ class App {
   private compareView: "commits" | "files" = "files";
   /** Persisted width (px) of the compare file list when the diff is showing. */
   private compareFileListW = 300;
+  private commitFileListW = 260;
   private compareFilesCollapsed = false;
   /**
    * The file whose diff Compare has open — the same job `changesOpenKey` does
@@ -765,6 +766,9 @@ class App {
    */
   private readSharedPrefs(prefs: Record<string, unknown> = loadPrefs(), initial = false): void {
     if (initial) {
+      if (typeof prefs.commitFileListW === "number" && Number.isFinite(prefs.commitFileListW)) {
+        this.commitFileListW = prefs.commitFileListW;
+      }
       if (typeof prefs.compareFileListW === "number" && prefs.compareFileListW >= 180) {
         this.compareFileListW = prefs.compareFileListW;
       }
@@ -1464,6 +1468,7 @@ class App {
       separateSyncButtons: this.separateSyncButtons,
       gravatar: this.gravatarPref,
       compareFileListW: this.compareFileListW,
+      commitFileListW: this.commitFileListW,
       compareView: this.compareView,
       branchTab: this.branchTab,
       themeMode: this.themeMode,
@@ -2002,8 +2007,16 @@ class App {
       // referenced one used to route to "graph" and call reveal(sha), which
       // shows no files, returns silently when the sha is off the loaded page,
       // and abandons wherever you were.
-      void renderCommit(this.viewHost, (v, t) => this.routeView(v, false, t), target, (req) =>
-        this.runAction(req),
+      void renderCommit(
+        this.viewHost,
+        (v, t) => this.routeView(v, false, t),
+        target,
+        (req) => this.runAction(req),
+        this.commitFileListW,
+        (width) => {
+          this.commitFileListW = width;
+          this.persist();
+        },
       );
     } else if (id === "code") {
       // A path target deep-links a folder — that's how the Code browser's own

@@ -562,6 +562,7 @@ const CASES = [
   ["a-failed-read-says-so-instead-of-showing-nothing", "prs~open106~text:Commits", { extra: "fail=pr:commits" }],
   ["a-failed-read-says-so-instead-of-showing-nothing", "prs~open106~text:Checks", { extra: "fail=pr:checks" }],
   ["a-failed-read-says-so-instead-of-showing-nothing", "prs~open106", { extra: "fail=pr:conversation" }],
+  ["resize-commit-file-list", "prs~open106~text:Commits~text:issues%3A%20full-page%20detail"],
   ["the-commit-page-shows-what-changed", "prs~open106~text:Commits~text:issues%3A%20full-page%20detail"],
   ["a-commit-opens-the-commit-not-the-graph", "prs~open106~text:Commits"],
   ["a-commit-opens-the-commit-not-the-graph", "compare~text:Commits"],
