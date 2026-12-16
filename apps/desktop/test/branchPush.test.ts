@@ -1,3 +1,4 @@
+import { canPushWithLease } from "../src/renderer/branchRequests";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
@@ -218,4 +219,56 @@ test("pushing an unpublished branch publishes it and sets upstream", async () =>
   } finally {
     cleanup();
   }
+});
+
+test("branch leases require divergence and protect a differently named upstream across fetches", async () => {
+  const { work, remote, git, cleanup } = repoWithRemote();
+  try {
+    const ref = "refs/heads/topic";
+    const repos = new RepoStore([]);
+    await repos.open(work);
+    const bridge = new GitBridge(repos);
+    git("checkout", "-qb", "topic");
+    assert.equal(await bridge.planLease(ref), null);
+    git("push", "-qu", "origin", "topic:published");
+    assert.equal(await bridge.planLease(ref), null);
+    git("commit", "--allow-empty", "-qm", "local");
+    assert.equal(await bridge.planLease(ref), null);
+    const local = git("rev-parse", "HEAD").trim();
+    git("checkout", "-qb", "other", "HEAD~");
+    git("commit", "--allow-empty", "-qm", "remote");
+    git("push", "-q", "origin", "HEAD:published");
+    const lease = await bridge.planLease(ref);
+    assert.ok(lease);
+    git("commit", "--allow-empty", "-qm", "new remote");
+    git("push", "-q", remote, "HEAD:published");
+    assert.equal((await bridge.branchPush(ref, lease)).ok, false);
+    git("fetch", "-q", "origin");
+    assert.equal((await bridge.branchPush(ref, lease)).ok, false);
+    const fresh = await bridge.planLease(ref);
+    assert.equal(fresh?.behind, 2);
+    assert.ok(fresh);
+    const result = await bridge.branchPush(ref, fresh);
+    assert.ok(result.ok, result.message);
+    assert.equal(git("ls-remote", "origin", "refs/heads/published").split("\t")[0], local);
+    assert.equal(git("branch", "--show-current").trim(), "other");
+    assert.equal(await bridge.planLease(ref), null);
+  } finally {
+    cleanup();
+  }
+});
+
+test("the lease action only appears for local branches diverged from a remote", () => {
+  const branch = {
+    name: "topic", fullName: "refs/heads/topic", current: false,
+    upstream: "origin/topic", upstreamRef: "refs/remotes/origin/topic",
+    ahead: 1, behind: 1, aheadDefault: 2, behindDefault: 2, subject: "", date: 0,
+  };
+  assert.ok(canPushWithLease(branch));
+  assert.ok(canPushWithLease({ ...branch, current: true }));
+  for (const change of [
+    { ahead: 0 }, { behind: 0 }, { ahead: 0, behind: 0 }, { gone: true },
+    { upstream: undefined }, { upstreamRef: "refs/heads/main" },
+    { fullName: "refs/remotes/origin/topic" },
+  ]) assert.equal(canPushWithLease({ ...branch, ...change }), false);
 });

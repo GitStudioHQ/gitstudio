@@ -68,6 +68,7 @@ import type {
 } from "@gitstudio/git-service/index";
 import type {
   BranchInfo,
+  BranchLease,
   BranchResetPlan,
   BranchResetRequest,
   BranchResetResult,
@@ -2689,12 +2690,43 @@ export class GitBridge {
     );
   }
 
-  async branchPush(fullName: string): Promise<CommitActionResult> {
+  async planLease(fullName: string, ctx = this.ctx()): Promise<BranchLease | null> {
+    if (!ctx || !localBranchOf(fullName)) return null;
+    const info = await ctx.process.run([
+      "for-each-ref",
+      "--format=%(refname) %(objectname) %(upstream) %(upstream:remotename) %(upstream:remoteref)",
+      fullName,
+    ]);
+    const [ref, local, upstreamRef, remote, destination] = info.stdout.trim().split(" ");
+    if (info.code || ref !== fullName || !upstreamRef?.startsWith("refs/remotes/") ||
+        !remote || remote === "." || !destination?.startsWith("refs/heads/")) return null;
+    const tip = await ctx.process.run(["rev-parse", "--verify", upstreamRef]);
+    if (tip.code) return null;
+    const expected = tip.stdout.trim();
+    const counts = await ctx.process.run(["rev-list", "--left-right", "--count", `${local}...${expected}`, "--"]);
+    const [ahead, behind] = counts.stdout.trim().split(/\s+/).map(Number);
+    if (counts.code || !(ahead > 0 && behind > 0)) return null;
+    return { root: ctx.root, fullName, upstreamRef, remote, destination, local, expected, behind };
+  }
+
+  async branchPush(fullName: string, lease?: BranchLease): Promise<CommitActionResult> {
     // By FULL name: SyncOps qualifies the name it is handed as refs/heads/<name>,
     // and the short "heads/release" became refs/heads/heads/release — nothing.
     const name = localBranchOf(fullName);
     if (!name) return notABranch("push");
     return this.staged(async (ctx) => {
+      if (lease !== undefined) {
+        // A fetch during confirmation must never widen the approved lease.
+        const fresh = await this.planLease(fullName, ctx);
+        if (!fresh || !lease || (Object.keys(fresh) as (keyof BranchLease)[]).some((k) => fresh[k] !== lease[k])) {
+          return { ok: false, expected: true, message: l10n.t("Branch or upstream changed. Review the branch again before pushing.") };
+        }
+        return ctx.process.run([
+          "push",
+          `--force-with-lease=${fresh.destination}:${fresh.expected}`,
+          "--", fresh.remote, `${fresh.local}:${fresh.destination}`,
+        ]);
+      }
       // The upstream by its FULL name, as branchPullFf reads it: the short one
       // is "remotes/origin/x" beside a local branch called "origin/x".
       const up = await ctx.process.run(["for-each-ref", "--format=%(upstream)", fullName]);

@@ -139,7 +139,7 @@ import { mergeInto, mergeIntoItemLabel } from "./mergeIntoFlow";
 import { installInTheWayAsker } from "./inTheWayAsk";
 import { installMergeSideAsker } from "./mergeSideAsk";
 import { refCheckoutRequest, refDisplay, type RowRef } from "./refMenuItems";
-import { branchName, isRemoteHead, remoteRefParts, tagName, upstreamLabel, upstreamParts } from "./branchRequests";
+import { branchName, canPushWithLease, isRemoteHead, remoteRefParts, tagName, upstreamLabel, upstreamParts } from "./branchRequests";
 import { explainRefusedCheckout } from "./optionLikeRename";
 import { wireListNav, commitList, ghHeader, searchField, segmented, secRow, facetBar, parkScreen, releaseScreen } from "./views/common";
 import { resolveRelative, wireProseNav } from "./proseNav";
@@ -4247,6 +4247,32 @@ class App {
           host.invoke("branch:push", { fullName: b.fullName }),
         ),
     });
+    if (canPushWithLease(b) && b.upstream) {
+      const upstream = b.upstream;
+      const root = this.currentRepo?.root;
+      items.push({
+        label: l10n.t("Force push with lease…"),
+        sub: l10n.t("to {0}", b.upstream),
+        icon: "arrow-up",
+        onClick: () => void run(l10n.t("force push {0}", bn), (async () => {
+          const lease = await host.invoke("branch:planLease", { fullName: b.fullName });
+          if (!lease || lease.root !== root || lease.upstreamRef !== b.upstreamRef) {
+            return { ok: false, expected: true, message: l10n.t("Branch or upstream changed. Review the branch again before pushing.") };
+          }
+          const confirmed = await confirmDialog({
+            title: l10n.t("Force push with lease?"),
+            message: l10n.t(
+              "Replace {0} at {1} with {2} at {3}? This removes {4} from the remote branch, possibly including other people's work. Git will refuse if the remote tip changes.",
+              upstream, lease.expected.slice(0, 10), bn, lease.local.slice(0, 10), plural(lease.behind, "commit"),
+            ),
+            confirmLabel: l10n.t("Force push with lease"),
+            danger: true,
+          });
+          if (!confirmed) return { ok: false, cancelled: true as const };
+          return host.invoke("branch:push", { fullName: b.fullName, lease });
+        })()),
+      });
+    }
     items.push({ separator: true });
     if (!b.current && !opts.checkoutFirst) items.push(checkout);
     // Always offered while an upstream exists (a fetch from this very menu can
@@ -4574,6 +4600,11 @@ class App {
         const fresh = (await gget("branches:list", undefined)).find(
           (x) => x.fullName === b.fullName,
         );
+        // Dismiss only this menu if Fetch changed which actions belong in it.
+        if (itemEl?.isConnected && (!fresh || canPushWithLease(fresh) !== canPushWithLease(b))) {
+          closeMenu();
+          return;
+        }
         const pullLabel = itemEl
           ?.closest(".dropdown")
           ?.querySelector<HTMLElement>(".dropdown-item .codicon-arrow-down")
