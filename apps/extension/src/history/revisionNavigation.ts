@@ -11,7 +11,7 @@ import {
   fromRevisionUri,
   REVISION_SCHEME,
 } from "./revisionContentProvider";
-import { resolveActiveFile } from "./historyContext";
+import { resolveActiveFile, resolveFile } from "./historyContext";
 import { fromGitUriQuery, revOfGitRef } from "../changes/nativeDiffSides";
 import { relativeInside } from "../util/repoScope";
 import { SHOW_IN_GRAPH_BUTTON, revealInGraph, showInGraphButton } from "./revealInGraph";
@@ -184,7 +184,10 @@ export class RevisionNavigator implements vscode.Disposable {
       }
     }
 
-    const file = resolveActiveFile(this.repos);
+    // A file the command was invoked ON — the Explorer's, an editor title's,
+    // or a changed file's menu in the Commit Graph (#172) — is that file, not
+    // whatever editor happens to be active.
+    const file = resource?.scheme === "file" ? resolveFile(this.repos, resource) : resolveActiveFile(this.repos);
     if (!file) {
       return undefined;
     }

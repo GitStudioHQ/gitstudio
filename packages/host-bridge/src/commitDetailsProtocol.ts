@@ -29,6 +29,33 @@ export type CommitDetailsActionId =
   | "discard-all";
 
 /**
+ * What a changed file's or folder's context menu in "Files changed" can ask
+ * the host for (#172), each on a path relative to the repository root:
+ *
+ *  - `copyPath`: its absolute path; `copyRelativePath`: the path as git shows it.
+ *  - `openFile`: the working-tree file itself (never a folder).
+ *  - `reveal`: in the editor's own file explorer (VS Code's Explorer view).
+ *  - `revealInOS`: in Finder / File Explorer / the file manager.
+ *  - `history`: the file's history (never a folder).
+ *
+ * A host lists the ones it can do (the pane's `fileActions`); the menu offers
+ * only those. Open Changes and a folder's Expand / Collapse All are the pane's
+ * own, and every host has them.
+ */
+export type FileActionId = "copyPath" | "copyRelativePath" | "openFile" | "reveal" | "revealInOS" | "history";
+
+/** `gs-file-action`'s detail: an item picked from a file's or folder's menu. */
+export interface FileActionRequest {
+  action: FileActionId;
+  /** Relative to the repository root, forward-slashed, as git shows it. */
+  path: string;
+  /** A folder of the tree, not a file. */
+  dir: boolean;
+  /** The list it was picked in: "files", "staged", "unstaged" or "selection". */
+  group: string;
+}
+
+/**
  * Everything the panel needs to render a commit (or the working tree, when
  * `kind === "wip"`). For WIP, sha is the all-zeros UNCOMMITTED_SHA, the date
  * fields are "now", and `files` carries the working-tree changes (each marked

@@ -14,6 +14,7 @@ import type {
 import type {
   CommitDetailsPayload,
   CommitFileChange,
+  FileActionId,
 } from "@gitstudio/host-bridge/commitDetailsProtocol";
 import { buildWireRows, wireRefs } from "@gitstudio/host-bridge/graphWire";
 import {
@@ -98,6 +99,22 @@ const REFRESH_DEBOUNCE_MS = 300;
  * `git log --all`, lays it out with the engine, decorates rows with ref chips,
  * pages on scroll, and rebuilds (debounced) when the active repo changes.
  */
+/**
+ * Whether files in this window are on the machine running VS Code's UI, so the
+ * OS file manager (revealFileInOS) can show them. In a Remote-SSH, WSL or
+ * container window the extension and the files are on the remote side, and VS
+ * Code for the Web has no file manager at all.
+ */
+function hasLocalFileManager(): boolean {
+  return !vscode.env.remoteName && vscode.env.uiKind !== vscode.UIKind?.Web;
+}
+
+/** The changed-file menu's actions (#172) this window can carry out. */
+function fileActionsHere(): FileActionId[] {
+  const all: FileActionId[] = ["openFile", "reveal", "revealInOS", "copyPath", "copyRelativePath", "history"];
+  return hasLocalFileManager() ? all : all.filter((a) => a !== "revealInOS");
+}
+
 export class CommitGraphPanel {
   private static current: CommitGraphPanel | undefined;
   private static currentPanel: vscode.WebviewPanel | undefined;
@@ -356,6 +373,9 @@ export class CommitGraphPanel {
       case "openWorkspaceFile":
         void this.openWorkspaceFile(msg.path);
         break;
+      case "fileAction":
+        void this.runFileAction(msg.action, msg.path, !!msg.dir);
+        break;
       case "openFile":
         void this.doOpenFile(msg.sha, msg.path, !!msg.wip, msg.oldPath, msg.status, !!msg.preserveFocus);
         break;
@@ -474,6 +494,8 @@ export class CommitGraphPanel {
    * one it was given (applyGraphInitRefs), so an unchanged list is left out.
    */
   private postInit(init: Omit<GraphInitMessage, "type" | "refList">, list: GraphRefEntry[]): void {
+    // The changed-file menu's actions this window carries out (#172) ride on every init.
+    init = { ...init, fileActions: fileActionsHere() };
     const refList = this.refListCourier.take(list);
     this.post({ type: "graphInit", ...init, ...(refList ? { refList } : {}) });
   }
@@ -1629,24 +1651,91 @@ export class CommitGraphPanel {
    * renamed later), which is said in words rather than as a raw fs error.
    */
   private async openWorkspaceFile(path: string): Promise<void> {
-    const active = this.repos.getActive();
-    if (!active || !path) return;
-    const root = vscode.Uri.file(active.root);
-    const uri = vscode.Uri.joinPath(root, path);
-    // The path comes from the webview: never let `..` walk out of the repository.
-    if (uri.path !== root.path && !uri.path.startsWith(root.path.replace(/\/+$/, "") + "/")) return;
-    try {
-      await vscode.workspace.fs.stat(uri);
-    } catch {
-      void vscode.window.showInformationMessage(notice(l10n.t("No longer in the working tree: {0}", path)));
-      return;
-    }
+    const uri = this.workingTreeUri(path);
+    if (!uri || !(await this.inWorkingTree(uri, path))) return;
     try {
       await vscode.commands.executeCommand("vscode.open", uri, { preview: false });
     } catch (error) {
       void vscode.window.showWarningMessage(
         notice(l10n.t("Could not open working tree file: {0}", error instanceof Error ? error.message : String(error))),
       );
+    }
+  }
+
+  /**
+   * `path` — relative to the active repository's root, as the details pane
+   * names a changed file or folder — as a URI in its working tree. Undefined
+   * with no repository, or for a path that is not one inside it: the path
+   * comes from the webview, and an absolute one or a `..` must never walk out
+   * of the repository. Open working tree file and every file-menu item come through here.
+   */
+  private workingTreeUri(path: string): vscode.Uri | undefined {
+    const active = this.repos.getActive();
+    if (!active || !path) return undefined;
+    // Absolute ("/x", "\\x", "C:\\x", "C:/x", a bare "C:") or climbing ("..").
+    // Not any colon: "a:notes.md" is a fine file name off Windows.
+    if (/^[\\/]|^[A-Za-z]:([\\/]|$)/.test(path) || path.split(/[\\/]/).includes("..")) return undefined;
+    const root = vscode.Uri.file(active.root);
+    const uri = vscode.Uri.joinPath(root, path);
+    if (uri.path !== root.path && !uri.path.startsWith(root.path.replace(/\/+$/, "") + "/")) return undefined;
+    return uri;
+  }
+
+  /** Whether `uri` is in the working tree now; when it is gone (deleted or renamed since), says so, naming `path`. */
+  private async inWorkingTree(uri: vscode.Uri, path: string): Promise<boolean> {
+    try {
+      await vscode.workspace.fs.stat(uri);
+      return true;
+    } catch {
+      void vscode.window.showInformationMessage(notice(l10n.t("No longer in the working tree: {0}", path)));
+      return false;
+    }
+  }
+
+  /**
+   * An item of a changed file's or folder's context menu in the details pane
+   * (#172). Copy puts the path on the clipboard whole — absolute, or relative
+   * to the repository as git shows it — not doCopy's short form for a sha.
+   * Reveal is the Explorer view's, for a file in the workspace's folders; one
+   * outside them (a repository opened from elsewhere) is not in that view, and
+   * is revealed in the OS's file manager instead. Show File History is the
+   * command's own, on this file.
+   */
+  private async runFileAction(action: FileActionId, path: string, dir: boolean): Promise<void> {
+    const uri = this.workingTreeUri(path);
+    if (!uri) return;
+    try {
+      switch (action) {
+        case "copyPath":
+        case "copyRelativePath":
+          await vscode.env.clipboard.writeText(action === "copyPath" ? uri.fsPath : path);
+          // A copy is confirmed in the status bar, for a moment (ui/notify.ts).
+          vscode.window.setStatusBarMessage(`$(check) ${l10n.t("Copied the path.")}`, 2500);
+          return;
+        case "openFile":
+          if (!dir) await this.openWorkspaceFile(path);
+          return;
+        case "reveal":
+        case "revealInOS": {
+          if (!(await this.inWorkingTree(uri, path))) return;
+          const explorer = action === "reveal" && vscode.workspace.getWorkspaceFolder(uri) !== undefined;
+          if (!explorer && !hasLocalFileManager()) {
+            // Remote / web: the OS reveal acts only on this machine's files,
+            // and silently does nothing for a remote one — say why instead.
+            void vscode.window.showInformationMessage(
+              notice(l10n.t("{0} is outside this window's workspace folders, so the Explorer can't show it.", path)),
+            );
+            return;
+          }
+          await vscode.commands.executeCommand(explorer ? "revealInExplorer" : "revealFileInOS", uri);
+          return;
+        }
+        case "history":
+          if (!dir) await vscode.commands.executeCommand("gitstudio.openFileAtRevision", uri);
+          return;
+      }
+    } catch (error) {
+      void vscode.window.showWarningMessage(notice(error instanceof Error ? error.message : String(error)));
     }
   }
 

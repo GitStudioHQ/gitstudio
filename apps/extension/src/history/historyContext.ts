@@ -24,7 +24,16 @@ export function resolveActiveFile(repos: RepoManager): ActiveFile | undefined {
     void vscode.window.showInformationMessage(notice(l10n.t("Open a file in a Git repository first")));
     return undefined;
   }
+  return resolveFile(repos, uri);
+}
 
+/**
+ * Resolves a file (a `file:` URI — the one a command was invoked on, or the
+ * active editor's) to the repo that contains it and the path relative to that
+ * repo's root. The innermost repository wins. Undefined, with a gentle toast,
+ * when no open repository holds it.
+ */
+export function resolveFile(repos: RepoManager, uri: vscode.Uri): ActiveFile | undefined {
   let best: RepoEntry | undefined;
   for (const entry of repos.getAll()) {
     // Separator- and case-tolerant: on Windows both paths use "\\", and a

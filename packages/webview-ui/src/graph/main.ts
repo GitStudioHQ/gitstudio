@@ -16,6 +16,7 @@ import type { CommitGraph, GraphAction } from "./commit-graph";
 import type { CommitDetails, RefMenuRequest, SelectionActionRequest, SelectionFileRequest } from "../commit-details";
 import { summaryCommits } from "./selectionSummary";
 import { saveFilesLayout } from "../filesTree";
+import type { FileActionRequest } from "@gitstudio/host-bridge/commitDetailsProtocol";
 import type {
   GraphFilesLayout,
   GraphHostMessage,
@@ -214,6 +215,14 @@ function start(root: HTMLElement): void {
     const d = (e as CustomEvent).detail as { path: string };
     vscode.postMessage({ type: "openWorkspaceFile", path: d.path });
   });
+  // A changed file's or folder's context menu (#172): what this host does
+  // with one (graphPanel.ts, fileAction) — everything but Open Changes and
+  // Expand / Collapse All Folders, which the pane does itself.
+  details.fileActions = ["openFile", "reveal", "revealInOS", "copyPath", "copyRelativePath", "history"];
+  details.addEventListener("gs-file-action", (e) => {
+    const d = (e as CustomEvent<FileActionRequest>).detail;
+    vscode.postMessage({ type: "fileAction", action: d.action, path: d.path, dir: d.dir });
+  });
   details.addEventListener("gs-file-open", (e) => {
     const d = (e as CustomEvent).detail as {
       path: string;
@@ -361,6 +370,7 @@ function handle(
 ): void {
   switch (message?.type) {
     case "graphInit": {
+      if (message.fileActions) details.fileActions = [...message.fileActions];
       graph.head = message.head;
       graph.rows = message.rows;
       graph.totalColumns = message.totalColumns;

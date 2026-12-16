@@ -19,7 +19,7 @@ import { session,
 } from "electron";
 import type { IpcMainInvokeEvent, MenuItemConstructorOptions, WebContents } from "electron";
 import { AsyncLocalStorage } from "node:async_hooks";
-import { join, basename, extname, dirname, resolve as resolvePath, sep } from "node:path";
+import { join, basename, extname, dirname, resolve as resolvePath } from "node:path";
 import { readFile, writeFile, mkdir, stat, readdir, rename, rmdir, rm } from "node:fs/promises";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { DEFAULT_DARK_STYLE, parseDarkStyle, windowBackgroundFor, type DarkStyle } from "../shared/darkStyle";
@@ -56,7 +56,7 @@ import {
 import { claimRepos, countFolder, isUnder, relativePath } from "../shared/repoGrouping";
 import { openGitHubRepo, managedReposDir } from "./ghRepoOpen";
 import { initAutoUpdate } from "./autoUpdate";
-import { editorsView, openEditor, revealRoot, withIcons } from "./editors";
+import { editorsView, openEditor, revealRoot, revealWorkingFile, withIcons, workingTreePath } from "./editors";
 import type { UpdateManager } from "./autoUpdate";
 import { ErrorReporter } from "./errorReporter";
 import { isExpectedError, reportableResultMessage } from "./expectedError";
@@ -1203,9 +1203,9 @@ function registerIpc(): void {
   handle("editors:openFile", async ({ path: rel }) => {
     const root = repos.current()?.root;
     if (!root) return { ok: false, expected: true, message: l10n.t("Open a repository first.") };
-    const file = resolvePath(root, rel);
     // The path comes from the renderer: never let `..` walk out of the repository.
-    if (!rel || !file.startsWith(resolvePath(root) + sep)) {
+    const file = workingTreePath(root, rel);
+    if (!file) {
       return { ok: false, expected: true, message: l10n.t("{0} is not in the working tree any more.", String(rel)) };
     }
     // A file the commit touched can be gone since (deleted or renamed later):
@@ -1244,6 +1244,8 @@ function registerIpc(): void {
     await appSettings.removeCustomEditor(id);
     return editorsNow();
   });
+  // A changed file's or folder's "Reveal in Finder" (#172), checked as openFile is.
+  handle("editors:revealFile", async ({ path: rel }) => revealWorkingFile(repos.current()?.root, rel));
   handle("editors:reveal", async (req) => {
     const target = (req && req.root) || repos.current()?.root;
     if (target) revealRoot(target);

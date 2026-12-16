@@ -17,8 +17,9 @@
 import { spawn } from "node:child_process";
 import { execFile } from "node:child_process";
 import { existsSync, readFileSync, statSync, unlinkSync } from "node:fs";
+import { stat } from "node:fs/promises";
 import { homedir } from "node:os";
-import { join, posix, win32 } from "node:path";
+import { join, posix, resolve, sep, win32 } from "node:path";
 import { promisify } from "node:util";
 import { app, nativeImage, shell } from "electron";
 import * as l10n from "@vscode/l10n";
@@ -770,4 +771,32 @@ export function realEditorDeps(): EditorLaunchDeps {
 /** Finder / Explorer / the file manager, on the repository folder. */
 export function revealRoot(root: string): void {
   shell.showItemInFolder(root);
+}
+
+/**
+ * A file or folder of `root`'s working tree, as the renderer names it —
+ * relative to the root, as git shows paths — or undefined for a name that is
+ * not one inside it: empty, absolute, or walking out with `..`. The name comes
+ * from the renderer, so every request that reaches the disk by it is checked here.
+ */
+export function workingTreePath(root: string, rel: string): string | undefined {
+  if (!rel) return undefined;
+  const base = resolve(root);
+  const file = resolve(base, rel);
+  return file.startsWith(base + sep) ? file : undefined;
+}
+
+/**
+ * Finder / Explorer / the file manager, showing one changed file or folder of
+ * the repository's working tree (#172) — the commit details' file menu. One
+ * gone from the working tree since (deleted or renamed later), or a name that
+ * is not one inside the repository, is said in words, as a note.
+ */
+export async function revealWorkingFile(root: string | undefined, rel: string): Promise<OkResult> {
+  if (!root) return { ok: false, expected: true, message: l10n.t("Open a repository first.") };
+  const file = workingTreePath(root, rel);
+  const there = file !== undefined && (await stat(file).then(() => true, () => false));
+  if (!there) return { ok: false, expected: true, message: l10n.t("{0} is not in the working tree any more.", String(rel)) };
+  shell.showItemInFolder(file);
+  return { ok: true };
 }

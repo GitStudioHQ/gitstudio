@@ -5,7 +5,7 @@
 // of any `vscode`/`node`/`monaco` import — the webview (browser context) imports
 // it too, and the engine/host-bridge purity guard depends on it staying pure.
 
-import type { CommitDetailsPayload } from "./commitDetailsProtocol";
+import type { CommitDetailsPayload, FileActionId } from "./commitDetailsProtocol";
 import type { CombinedChanges } from "./git";
 
 /** A ref decoration attached to a commit (a branch tip, remote, or tag). */
@@ -142,6 +142,12 @@ export interface GraphInitMessage {
    * every branch.
    */
   refPreset?: RefPreset;
+  /**
+   * The changed-file menu's actions this host can carry out (#172), when they
+   * differ from the webview's default: a Remote, WSL, container or web window
+   * has no local file manager to reveal in.
+   */
+  fileActions?: readonly FileActionId[];
   /**
    * Every ref the picker can offer — the filtered-out ones included — sent
    * only when it CHANGED since this host last sent one to this webview.
@@ -429,6 +435,13 @@ export type GraphWebviewMessage =
   /** Open a changed file's working-tree copy itself, not its diff. `path` is
    *  relative to the repository root. */
   | { type: "openWorkspaceFile"; path: string }
+  /**
+   * An item of a changed file's or folder's context menu in the details pane
+   * (#172). `path` is relative to the repository root; `dir` says it names a
+   * folder of the tree. The host refuses a path that walks out of the
+   * repository, as it does for openWorkspaceFile.
+   */
+  | { type: "fileAction"; action: FileActionId; path: string; dir: boolean }
   /** A commit action from the details panel's toolbar. */
   | { type: "commitAction"; action: string; sha: string }
   /**
