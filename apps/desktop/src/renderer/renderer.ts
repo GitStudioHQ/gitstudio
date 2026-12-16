@@ -7510,18 +7510,24 @@ class App {
     // "Stash 1 selected file…" and hand `[]` to `stashPaths`, which means the
     // whole working tree. A control must do what it says, even when the state
     // underneath it has moved.
-    let stashScope: string[] = [];
+    // A tick is staging, including individual hunks. A pathspec would take
+    // the unchecked hunks of a partly staged file too. Keep the split view's
+    // staging independent of its explicit row selection.
+    let checkedCount = 0;
+    let stashScope: string[] | "checked" = [];
     // Whether the working tree has been read for this render. Until it has —
     // and when the read fails — the button is disabled for want of an answer,
     // not because the tree is clean, so it must not say "Working tree clean".
     let treeRead = false;
     const syncStashBtn = (): void => {
-      stashScope = this.selectionPaths();
-      const n = stashScope.length;
+      stashScope = checkedCount ? "checked" : this.selectionPaths();
+      const n = stashScope === "checked" ? checkedCount : stashScope.length;
       const label = !treeRead
         ? l10n.t("Stash")
-        : stashBtn.disabled
+        : !this.changesHaveWork
         ? l10n.t("Working tree clean")
+        : stashScope === "checked"
+          ? l10n.t("Stash everything staged ({0} {1})", n, n === 1 ? l10n.t("file") : l10n.t("files"))
         : n === 0
           ? l10n.t("Stash all changes…")
           : n === 1
@@ -7537,7 +7543,10 @@ class App {
       // With a selection live it follows it; otherwise it means the whole tree,
       // and the title has already said which. `stashScope` is what the title
       // was written from, so the two can never disagree.
-      void this.stashPaths(stashScope).then(() => this.clearSelection(lists, selBar));
+      const sameRepo = whileSameRepo();
+      void this.stashPaths(stashScope).then(() => {
+        if (sameRepo()) this.clearSelection(lists, selBar);
+      });
     });
 
     const popStashBtn = el("button", "mini-btn dc-stash-pop") as HTMLButtonElement;
@@ -7552,6 +7561,12 @@ class App {
 
     const body = el("div", "dc-body");
     const lists = el("div", "dc-lists");
+    // A tick changes visually before Git answers. Don't let an immediate
+    // click run the previous scope (potentially the whole tree). The status
+    // repaint after staging or unstaging builds the next enabled button.
+    lists.addEventListener("click", (ev) => {
+      if (ev.target instanceof HTMLInputElement && ev.target.matches(".dc-ck")) stashBtn.disabled = true;
+    }, true);
     // ↑/↓ and j/k, the same as every other list in the app — and the same as the
     // app's own cheat sheet has been promising. Five lists wired this; the
     // LANDING view was not one of them, so the first list most people ever touch
@@ -8009,6 +8024,7 @@ class App {
       return;
     }
     if (this.stagingModel() === "checkboxes") {
+      checkedCount = staged.length;
       // One list, a tick per file (issue #16). The tick IS the index: ticking
       // stages, unticking unstages, and the checked state is read back from what
       // git reports — so there is no shadow selection able to drift away from the
@@ -8997,24 +9013,24 @@ class App {
     );
   }
 
-  /** Stash the given paths, then refresh. Empty means the whole tree. */
-  private async stashPaths(paths: string[]): Promise<void> {
-    const r = await host.invoke("stash:save", { paths, message: undefined });
+  /** Empty paths mean the whole tree. Checked changes use only the index. */
+  private async stashPaths(scope: string[] | "checked"): Promise<void> {
+    const sameRepo = whileSameRepo();
+    const r = await host.invoke("stash:save", scope === "checked" ? { stagedOnly: true } : { paths: scope });
     if (!r.ok) {
       toast(r.message ?? l10n.t("Could not stash."), r.expected ? "info" : "error");
       return;
     }
-    // An empty `paths` means "the whole working tree", which is how the Stash
-    // button on the toolbar calls this — and it read as "Stashed 0 files.",
-    // which says the opposite of what just happened.
     toast(
-      paths.length === 0
-        ? l10n.t("Stashed all changes.")
-        : paths.length === 1
-          ? l10n.t("Stashed 1 file.")
-          : l10n.t("Stashed {0} files.", paths.length),
+      scope === "checked"
+        ? l10n.t("Stashed checked changes.")
+        : scope.length === 0
+          ? l10n.t("Stashed all changes.")
+          : scope.length === 1
+            ? l10n.t("Stashed 1 file.")
+            : l10n.t("Stashed {0} files.", scope.length),
     );
-    void this.repaintChanges();
+    if (sameRepo()) void this.repaintChanges();
   }
 
   /**

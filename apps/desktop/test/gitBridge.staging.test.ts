@@ -364,6 +364,32 @@ test("Stash puts the working tree away and says so; a clean tree or selection is
   assert.match(t.git("stash", "list"), /my work/);
 });
 
+test("stashing checks leaves unchecked files and unchecked hunks out of the stash", async () => {
+  const t = repo();
+  t.write("partial.txt", LINES(20));
+  t.write("checked.txt", "base\n");
+  t.write("unchecked.txt", "base\n");
+  t.commitAll("base");
+  t.write("checked.txt", "checked\n");
+  t.write("partial.txt", LINES(20, { 2: "checked" }));
+  t.git("add", "checked.txt", "partial.txt");
+  t.write("partial.txt", LINES(20, { 2: "checked", 18: "unchecked" }));
+  t.write("unchecked.txt", "unchecked\n");
+
+  const saved = await t.bridge.stashSave({ stagedOnly: true });
+  assert.equal(saved.ok, true, saved.message);
+  assert.equal(t.git("stash", "show", "--name-only").trim(), "checked.txt\npartial.txt");
+  assert.equal(t.git("show", "stash@{0}:partial.txt"), LINES(20, { 2: "checked" }));
+  assert.equal(t.git("diff", "--cached", "--name-only").trim(), "");
+  assert.equal(readFileSync(join(t.repo, "checked.txt"), "utf8"), "base\n");
+  assert.equal(readFileSync(join(t.repo, "unchecked.txt"), "utf8"), "unchecked\n");
+  assert.equal(readFileSync(join(t.repo, "partial.txt"), "utf8"), LINES(20, { 18: "unchecked" }));
+
+  const rest = await t.bridge.stashSave({ paths: [] });
+  assert.equal(rest.ok, true, rest.message);
+  assert.equal(t.git("status", "--porcelain").trim(), "");
+});
+
 test("Stash refuses a path outside the repository and git's unsupported staged-plus-paths", async () => {
   const t = repo();
   t.write("a.txt", "one\n");

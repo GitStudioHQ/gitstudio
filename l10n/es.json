@@ -4180,6 +4180,7 @@
  "Stashed 1 file.": "Se guardó 1 archivo en stash.",
  "Stashed all changes.": "Se guardaron todos los cambios en stash.",
  "Stashed by GitHub Desktop": "Guardado en el stash por GitHub Desktop",
+ "Stashed checked changes.": "Se guardaron los cambios marcados en el stash.",
  "Stashed your working changes.": "Se guardaron tus cambios de trabajo en stash.",
  "Stashed {0}": "Se guardó {0} en el stash",
  "Stashed {0} files.": "Se guardaron {0} archivos en stash.",

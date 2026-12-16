@@ -12244,6 +12244,62 @@
       c.ok(!!page && page.isConnected, "the page of the stash that is still there stays open");
     },
 
+    "changes-toolbar-stashes-highlighted-rows": async (f) => {
+      const c = check(f);
+      await settle(800);
+      const row = $(".dc-file");
+      row.dispatchEvent(new MouseEvent("click", { bubbles: true, ctrlKey: true }));
+      c.eq($(".dc-stash")?.title, "Stash 1 selected file…", "row selection still scopes the toolbar");
+      $(".dc-stash")?.click();
+      await settle(800);
+      const save = window.__GS_INVOKED.filter((r) => r.channel === "stash:save").at(-1);
+      c.eq(JSON.stringify(save?.payload.paths), JSON.stringify([row.dataset.path]), "just the highlighted path");
+      c.eq($$(".dc-file").length, 1, "the other row remains");
+    },
+
+    "changes-toolbar-stashes-checked-files": async (f) => {
+      const c = check(f);
+      await settle(800);
+      const stash = () => $(".dc-stash");
+      const saves = () => window.__GS_INVOKED.filter((r) => r.channel === "stash:save");
+      const tick = () => $('.dc-file[data-path="apps/desktop/esbuild.js"] .dc-ck');
+      c.eq(stash()?.title, "Stash all changes…", "no checks means all");
+      tick()?.click();
+      stash()?.click();
+      c.eq(saves().length, 0, "cannot stash everything while the tick is pending");
+      await settle(800);
+      c.ok(tick()?.checked, "the file is now checked");
+      tick()?.click();
+      await settle(800);
+      c.eq(stash()?.title, "Stash all changes…", "unchecking the last file resets the scope");
+      tick()?.click();
+      await settle(800);
+      c.eq(stash()?.getAttribute("aria-label"), "Stash everything staged (1 file)", "scope announced");
+      stash()?.click();
+      await settle(800);
+      c.eq(saves().at(-1)?.payload.stagedOnly, true, "save only checked changes");
+      c.eq(saves().at(-1)?.payload.paths, undefined, "never mix --staged and paths");
+      c.eq($$(".dc-file").length, 1, "one change remains");
+      c.eq($(".dc-file")?.dataset.path, "apps/desktop/CHANGELOG.md", "unchecked file stays");
+      c.match(text("#toast-stack") || "", /Stashed checked changes/, "reports the checked scope");
+      c.eq(stash()?.title, "Stash all changes…", "no stale scope on the new tree");
+      stash()?.click();
+      await settle(800);
+      c.eq($$(".dc-file").length, 0, "no checks stashes the remaining changes");
+    },
+
+    "changes-toolbar-stashes-checked-hunks": async (f) => {
+      const c = check(f);
+      await settle(800);
+      const partial = () => $('.dc-file[data-path="apps/desktop/src/renderer/renderer.ts"] .dc-ck');
+      c.ok(partial()?.indeterminate, "one partially staged file");
+      c.eq($(".dc-stash")?.title, "Stash everything staged (3 files)", "counts each checked file once");
+      $(".dc-stash")?.click();
+      await settle(800);
+      c.eq($$(".dc-file").length, 4, "two fully staged files leave the list");
+      c.ok(partial() && !partial().indeterminate && !partial().checked, "the unchecked hunk stays");
+    },
+
     /**
      * Every control that makes, lists or holds a stash wears codicon's stash
      * glyph, as the extension's do — the Stashes segment, each stash's row,

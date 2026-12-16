@@ -494,6 +494,17 @@
     { path: "apps/desktop/src/renderer/renderer.ts", status: "M", staged: true },
     { path: "apps/desktop/src/renderer/renderer.ts", status: "M", staged: false },
   ];
+  if (params.has("stashchecks")) {
+    changedFiles = ["apps/desktop/CHANGELOG.md", "apps/desktop/esbuild.js"].map(
+      (path) => ({ path, status: "M", staged: false }),
+    );
+  }
+  function setChecked(path, staged) {
+    if (params.has("stashchecks")) {
+      changedFiles = changedFiles.map((file) => file.path === path ? { ...file, staged } : file);
+    }
+    return { ok: true };
+  }
   // ?ws=1 adds a file whose ONLY change is whitespace — one re-indented line
   // and one with trailing spaces. Split computes in-process and Inline computes
   // in Monaco's worker, so the whitespace toggle is the one setting the two
@@ -2529,6 +2540,8 @@
         : { ok: true, changed: true, was: "18c9d0e" },
     "branch:restoreRemote": () => ({ ok: true, changed: true }),
     "status": () => (params.get("clean") ? [] : changedFiles),
+    "stage": (path) => setChecked(path, true),
+    "unstage": (path) => setChecked(path, false),
     // The little external card that opens for an item living in ANOTHER
     // repository — Inbox and the cross-repo My Work rows both use it.
     "github:externalItem": ({ owner, repo, number, kind }) => ({
@@ -2564,10 +2577,11 @@
     // Stash drop, and the restore that undoes it. Mutating, for the same
     // reason the discard fixtures are.
     "stash:list": () => stashes,
-    "stash:save": () => {
+    "stash:save": ({ stagedOnly, paths } = {}) => {
       if (params.has("stashroundtrip")) {
-        stashedChanges = changedFiles;
-        changedFiles = [];
+        const take = (file) => stagedOnly ? file.staged : !paths?.length || paths.includes(file.path);
+        stashedChanges = changedFiles.filter(take);
+        changedFiles = changedFiles.filter((file) => !take(file));
         stashes = [{ sha: "abc123", ref: "stash@{0}", message: "Working changes", time: S(0) }];
       }
       return { ok: true, changed: true };
