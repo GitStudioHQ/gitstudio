@@ -4604,7 +4604,12 @@ class App {
         );
         // Dismiss only this menu if Fetch changed which actions belong in it.
         if (itemEl?.isConnected && (!fresh || canPushWithLease(fresh) !== canPushWithLease(b))) {
-          closeMenu();
+          // The switcher survives Fetch, but the Branches list rebuilds its rows.
+          closeMenu({
+            fallback: () => document.querySelector<HTMLElement>(
+              `.branch-row[data-ref="${CSS.escape(fresh?.name ?? b.name)}"] .lv-menu-btn`,
+            ),
+          });
           return;
         }
         const pullLabel = itemEl

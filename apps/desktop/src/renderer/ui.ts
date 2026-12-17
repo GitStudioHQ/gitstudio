@@ -857,11 +857,13 @@ export interface MenuOpts {
  *  (which is all this used to do) left its capture-phase document listeners
  *  attached and its anchor stuck at aria-expanded="true" — a stale handler that
  *  still answered Escape and refocused a detached anchor. */
-let liveMenuClose: ((restoreFocus?: boolean) => void) | null = null;
+type MenuFocus = boolean | { fallback: () => HTMLElement | null };
+let liveMenuClose: ((restoreFocus?: MenuFocus) => void) | null = null;
 
-/** Close an open dropdown, if any. */
-export function closeMenu(): void {
-  liveMenuClose?.(false);
+/** Programmatic dismissal normally leaves focus to the caller. A fallback
+ * restores focus to the trigger, looking up its replacement only if detached. */
+export function closeMenu(restoreFocus: MenuFocus = false): void {
+  liveMenuClose?.(restoreFocus);
 }
 
 export function openMenu(anchor: HTMLElement, items: MenuItem[], opts: MenuOpts = {}): void {
@@ -900,7 +902,7 @@ export function openMenu(anchor: HTMLElement, items: MenuItem[], opts: MenuOpts 
   };
 
   let closed = false;
-  const close = (restoreFocus = true, reason: "escape" | "dismiss" | "action" = "dismiss"): void => {
+  const close = (restoreFocus: MenuFocus = true, reason: "escape" | "dismiss" | "action" = "dismiss"): void => {
     if (closed) return;
     closed = true;
     if (liveMenuClose === close) liveMenuClose = null;
@@ -913,7 +915,10 @@ export function openMenu(anchor: HTMLElement, items: MenuItem[], opts: MenuOpts 
     window.removeEventListener("resize", reanchor);
     anchor.setAttribute("aria-expanded", "false");
     // Don't pull focus back to an anchor that a route change already detached.
-    if (restoreFocus && anchor.isConnected) anchor.focus();
+    if (restoreFocus) {
+      const target = anchor.isConnected ? anchor : typeof restoreFocus === "object" ? restoreFocus.fallback() : null;
+      if (target?.isConnected) target.focus();
+    }
     opts.onClose?.(reason);
   };
   liveMenuClose = close;
