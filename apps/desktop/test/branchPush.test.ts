@@ -396,3 +396,33 @@ test("a relative push path cannot be redirected by a remote with the same name",
     cleanup();
   }
 });
+
+test("a leased push applies chained insteadOf rules only once", async () => {
+  const { work, remote, git, cleanup } = repoWithRemote();
+  try {
+    const ref = "refs/heads/topic";
+    git("checkout", "-qb", "topic");
+    git("commit", "--allow-empty", "-qm", "published");
+    git("push", "-qu", "origin", "topic");
+    const mirror = work + "-mirror.git";
+    git("clone", "--bare", "-q", remote, mirror);
+    git("commit", "--amend", "--allow-empty", "-qm", "local");
+    git("config", "remote.origin.pushurl", "alias:");
+    git("config", `url.${remote}.insteadOf`, "alias:");
+    git("config", `url.${mirror}.insteadOf`, remote);
+
+    const repos = new RepoStore([]);
+    await repos.open(work);
+    const bridge = new GitBridge(repos);
+    const lease = await bridge.planLease(ref);
+    assert.ok(lease);
+    assert.deepEqual(lease.pushUrls, [remote]);
+    const result = await bridge.branchPush(ref, lease);
+    assert.ok(result.ok, result.message);
+    // Read the bare refs directly so the assertions bypass URL rewriting.
+    assert.equal(git("-C", mirror, "rev-parse", ref).trim(), lease.expected);
+    assert.equal(git("-C", remote, "rev-parse", ref).trim(), lease.local);
+  } finally {
+    cleanup();
+  }
+});

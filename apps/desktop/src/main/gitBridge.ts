@@ -7,6 +7,7 @@
 // shared by both hosts).
 
 import { readFile, readdir, writeFile, lstat, readlink } from "node:fs/promises";
+import { randomUUID } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
 import { existsSync } from "node:fs";
 import { continueRebase, skipRebase } from "@gitstudio/git-service/RebaseRunner";
@@ -2733,11 +2734,25 @@ export class GitBridge {
         // Pin each push to the reviewed URL even if the remote is reconfigured.
         let changed = false;
         for (const url of fresh.pushUrls) {
+          // Git rewrites even literal URLs. Give its single insteadOf pass a
+          // unique alias and an explicit pushurl so pushInsteadOf cannot redirect it.
+          const pinned = `gitstudio-${randomUUID()}`;
+          const alias = `${pinned}:`;
+          // Pass the key separately because the reviewed URL can contain "=".
+          const index = Number(process.env.GIT_CONFIG_COUNT || 0);
           const result = await ctx.process.run([
+            "-c", `remote.${pinned}.url=${alias}`,
+            "-c", `remote.${pinned}.pushurl=${alias}`,
             "push", "--porcelain", "--no-follow-tags",
             `--force-with-lease=${fresh.destination}:${fresh.expected}`,
-            "--", url, `${fresh.local}:${fresh.destination}`,
-          ]);
+            "--", pinned, `${fresh.local}:${fresh.destination}`,
+          ], {
+            env: {
+              GIT_CONFIG_COUNT: String(index + 1),
+              [`GIT_CONFIG_KEY_${index}`]: `url.${url}.insteadOf`,
+              [`GIT_CONFIG_VALUE_${index}`]: alias,
+            },
+          });
           if (result.code !== 0) {
             const stale = /^!\t[^\t\r\n]+\t\[rejected\] \(stale info\)\r?$/m.test(result.stdout);
             return { ...result, changed, expected: stale };
