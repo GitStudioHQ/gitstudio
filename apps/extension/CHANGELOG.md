@@ -4,7 +4,7 @@ All notable changes to **GitStudio** are documented here. This project adheres t
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [1.28.0] - 2026-12-16
 
 ### Added
 - **Merge a branch into any branch, not only the one you are on.** "Merge
@@ -36,6 +36,10 @@ All notable changes to **GitStudio** are documented here. This project adheres t
 - Show File History run on a file — from the Explorer or an editor's title —
   shows that file's history, not the history of whichever file is open in the
   active editor.
+- Next Change in a diff now reaches a deletion at the very end of a file; it
+  used to stop short of it. Thanks to
+  [@billdwhite](https://github.com/billdwhite)
+  ([#175](https://github.com/GitStudioHQ/gitstudio/pull/175)).
 
 ## [1.27.0] - 2026-12-04
 

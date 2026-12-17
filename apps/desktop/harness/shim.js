@@ -360,7 +360,7 @@
     // and without the flag the row reads "0 ahead, 0 behind" — in sync with a
     // remote that does not exist.
     { name: "redesign/wave-1", current: false, aheadDefault: 0, behindDefault: 40, merged: true, upstream: "origin/redesign/wave-1", ahead: 0, behind: 0, gone: true, subject: "issues: section pages land", tipAuthor: { name: "Anton Arnaudov", email: "12345+antonarnaudov@users.noreply.github.com" }, date: S(56) },
-    { name: "feat/line-staging", current: false, aheadDefault: 18, behindDefault: 3, upstream: "origin/feat/line-staging", ahead: 3, behind: 5, subject: "engine: hunk splitting groundwork", tipAuthor: { name: "Mira Holt", email: "mira@example.com" }, date: S(20) },
+    { name: "feat/line-staging", current: false, aheadDefault: 18, behindDefault: 3, upstream: "origin/feat/line-staging", upstreamRef: "refs/remotes/origin/feat/line-staging", ahead: 3, behind: 5, subject: "engine: hunk splitting groundwork", tipAuthor: { name: "Mira Holt", email: "mira@example.com" }, date: S(20) },
     // STALE — past the 90-day line the Active/Stale cut is drawn at. Every
     // branch above is hours old, so before these two the Stale segment read
     // "(0)" and every check of that cut passed by testing an empty filter
@@ -2246,6 +2246,9 @@
     // moves with them when a pull's fetch finds more (see `sync:pull`).
     "branches:list": () =>
       branches
+        .map((b) => params.get("lease") && b.name === "feat/line-staging"
+          ? { ...b, behind: fetchState.fetches ? 0 : 5 }
+          : b)
         .map((b) => ({ fullName: "refs/heads/" + b.name, ...b }))
         .map((b) =>
           params.get("diverged") && b.current
@@ -2509,7 +2512,13 @@
     // Push / pull (merge and rebase are above, at the door): nothing to model
     // beyond the contract — a full name is taken, anything else is refused as
     // main refuses it.
-    "branch:push": ({ fullName }) =>
+    "branch:planLease": ({ fullName }) => ({
+      root: tabState.active, fullName, upstreamRef: "refs/remotes/origin/feat/line-staging",
+      remote: "origin", destination: "refs/heads/published", local: "a".repeat(40),
+      expected: "b".repeat(40), behind: 5,
+    }),
+    "branch:push": ({ fullName, lease }) =>
+      lease ? { ok: false, message: "stale info" } :
       typeof fullName === "string" && fullName.startsWith("refs/heads/")
         ? { ok: true, changed: true }
         : { ok: false, changed: false, message: "Couldn't tell which branch to push — refresh and try again." },

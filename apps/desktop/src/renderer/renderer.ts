@@ -139,7 +139,7 @@ import { mergeInto, mergeIntoItemLabel } from "./mergeIntoFlow";
 import { installInTheWayAsker } from "./inTheWayAsk";
 import { installMergeSideAsker } from "./mergeSideAsk";
 import { refCheckoutRequest, refDisplay, type RowRef } from "./refMenuItems";
-import { branchName, isRemoteHead, remoteRefParts, tagName, upstreamLabel, upstreamParts } from "./branchRequests";
+import { branchName, canPushWithLease, isRemoteHead, remoteRefParts, tagName, upstreamLabel, upstreamParts } from "./branchRequests";
 import { explainRefusedCheckout } from "./optionLikeRename";
 import { wireListNav, commitList, ghHeader, searchField, segmented, secRow, facetBar, parkScreen, releaseScreen } from "./views/common";
 import { resolveRelative, wireProseNav } from "./proseNav";
@@ -4187,6 +4187,7 @@ class App {
     // without it); every label names the branch by the part under refs/heads/
     // — git's short "heads/x" beside a tag "x" is neither (branchRequests.ts).
     const bn = branchName(b);
+    const sameRepo = whileSameRepo();
     const refresh = async (): Promise<void> => {
       bust();
       await this.refreshRefs();
@@ -4199,18 +4200,17 @@ class App {
     ): Promise<void> => {
       try {
         const r = await p;
-        // A merge or rebase over uncommitted changes in its way asks Stash &
-        // Retry or Cancel (bridge.ts); cancelled, nothing ran and nothing is
-        // said. A refusal that is the user's state — the changes still in the
-        // way, a merge that stopped on conflicts — is said in the neutral
-        // tone, not as a failure.
-        if (r.cancelled) {
-          // nothing to say
-        } else if (!r.ok) toast(cleanErr(r.message) || l10n.t("Couldn't {0}.", label), r.expected ? "info" : "error");
+        // Cancellation leaves the branch unchanged. Rebuilding the view would
+        // remove the button the dialog just returned keyboard focus to.
+        if (r.cancelled) return;
+        if (!r.ok) toast(cleanErr(r.message) || l10n.t("Couldn't {0}.", label), r.expected ? "info" : "error");
         else toast(l10n.t("{0} ✓", label), "success");
       } catch (e) {
         toast(cleanErr(e) || l10n.t("Couldn't {0}.", label), "error");
       }
+      // The bridge holds replies until this tab returns and drops them on
+      // close. A switch invalidates confirmation, but a completed push still
+      // needs fresh branch counts and actions when we come back.
       await refresh();
     };
     const items: MenuItem[] = [];
@@ -4247,6 +4247,33 @@ class App {
           host.invoke("branch:push", { fullName: b.fullName }),
         ),
     });
+    if (canPushWithLease(b) && b.upstream && this.currentRepo) {
+      const { root, name } = this.currentRepo;
+      items.push({
+        label: l10n.t("Force push with lease…"),
+        icon: "arrow-up",
+        onClick: () => void run(l10n.t("force push {0}", bn), (async () => {
+          const lease = await host.invoke("branch:planLease", { fullName: b.fullName });
+          if (!sameRepo()) return { ok: false, cancelled: true as const };
+          if (!lease || lease.root !== root || lease.upstreamRef !== b.upstreamRef) {
+            return { ok: false, expected: true, message: l10n.t("Branch or upstream changed. Review the branch again before pushing.") };
+          }
+          const confirmed = await confirmDialog({
+            title: l10n.t("Force push with lease in {0}?", name),
+            holdWhile: sameRepo,
+            message: l10n.t(
+              "Replace {0} at {1} with {2} at {3}? This removes {4} from the remote branch, possibly including other people's work. Git will refuse if the remote tip changes.",
+              `${lease.remote}/${lease.destination.slice("refs/heads/".length)}`,
+              lease.expected.slice(0, 10), bn, lease.local.slice(0, 10), plural(lease.behind, "commit"),
+            ),
+            confirmLabel: l10n.t("Force push with lease"),
+            danger: true,
+          });
+          if (!confirmed || !sameRepo()) return { ok: false, cancelled: true as const };
+          return host.invoke("branch:push", { fullName: b.fullName, lease });
+        })()),
+      });
+    }
     items.push({ separator: true });
     if (!b.current && !opts.checkoutFirst) items.push(checkout);
     // Always offered while an upstream exists (a fetch from this very menu can
@@ -4574,6 +4601,16 @@ class App {
         const fresh = (await gget("branches:list", undefined)).find(
           (x) => x.fullName === b.fullName,
         );
+        // Dismiss only this menu if Fetch changed which actions belong in it.
+        if (itemEl?.isConnected && (!fresh || canPushWithLease(fresh) !== canPushWithLease(b))) {
+          // The switcher survives Fetch, but the Branches list rebuilds its rows.
+          closeMenu({
+            fallback: () => document.querySelector<HTMLElement>(
+              `.branch-row[data-ref="${CSS.escape(fresh?.name ?? b.name)}"] .lv-menu-btn`,
+            ),
+          });
+          return;
+        }
         const pullLabel = itemEl
           ?.closest(".dropdown")
           ?.querySelector<HTMLElement>(".dropdown-item .codicon-arrow-down")
