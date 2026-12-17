@@ -2718,7 +2718,9 @@ export class GitBridge {
     // Git can interpret a relative path as a remote name. Keep transport URLs
     // and scp-style addresses (a colon before the first slash) intact.
     // Preserve ".." after symlinks so the filesystem resolves it at the target.
-    const prefix = ctx.root.endsWith(sep) ? ctx.root : ctx.root + sep;
+    // Git reports Windows roots with forward slashes.
+    const root = ctx.root.replaceAll("/", sep);
+    const prefix = root.endsWith(sep) ? root : root + sep;
     const pushUrls = destinations.map((url) =>
       isAbsolute(url) || /^[^/]+:/.test(url) ? url : prefix + url,
     );
