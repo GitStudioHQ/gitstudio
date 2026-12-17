@@ -1,9 +1,9 @@
-import { resolve } from "node:path";
+import { resolve, sep } from "node:path";
 import { canPushWithLease } from "../src/renderer/branchRequests";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { writeFileSync, mkdtempSync } from "node:fs";
+import { writeFileSync, mkdtempSync, symlinkSync } from "node:fs";
 import { removeTempRepo } from "./tmpRepo";
 import { tmpdir } from "node:os";
 import { RepoStore } from "../src/main/repoStore";
@@ -421,6 +421,36 @@ test("a leased push applies chained insteadOf rules only once", async () => {
     assert.ok(result.ok, result.message);
     // Read the bare refs directly so the assertions bypass URL rewriting.
     assert.equal(git("-C", mirror, "rev-parse", ref).trim(), lease.expected);
+    assert.equal(git("-C", remote, "rev-parse", ref).trim(), lease.local);
+  } finally {
+    cleanup();
+  }
+});
+
+test("a leased relative push preserves .. after a directory symlink", { skip: process.platform === "win32" }, async () => {
+  const { work, remote, git, cleanup } = repoWithRemote();
+  try {
+    const ref = "refs/heads/topic";
+    git("checkout", "-qb", "topic");
+    git("commit", "--allow-empty", "-qm", "published");
+    git("push", "-qu", "origin", "topic");
+    // link points back to work, so link/.. reaches the parent of work.
+    symlinkSync(".", resolve(work, "link"), "dir");
+    const decoy = resolve(work, "remote.git");
+    git("clone", "--bare", "-q", remote, decoy);
+    const relative = "link/../remote.git";
+    git("remote", "set-url", "--push", "origin", relative);
+    git("commit", "--amend", "--allow-empty", "-qm", "local");
+
+    const repos = new RepoStore([]);
+    await repos.open(work);
+    const bridge = new GitBridge(repos);
+    const lease = await bridge.planLease(ref);
+    assert.ok(lease);
+    assert.deepEqual(lease.pushUrls, [lease.root + sep + relative]);
+    const result = await bridge.branchPush(ref, lease);
+    assert.ok(result.ok, result.message);
+    assert.equal(git("-C", decoy, "rev-parse", ref).trim(), lease.expected);
     assert.equal(git("-C", remote, "rev-parse", ref).trim(), lease.local);
   } finally {
     cleanup();

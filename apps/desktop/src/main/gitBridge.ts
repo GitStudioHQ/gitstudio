@@ -2713,8 +2713,10 @@ export class GitBridge {
     if (urls.code || destinations.some((url) => !url)) return null;
     // Git can interpret a relative path as a remote name. Keep transport URLs
     // and scp-style addresses (a colon before the first slash) intact.
+    // Preserve ".." after symlinks so the filesystem resolves it at the target.
+    const prefix = ctx.root.endsWith(sep) ? ctx.root : ctx.root + sep;
     const pushUrls = destinations.map((url) =>
-      isAbsolute(url) || /^[^/]+:/.test(url) ? url : resolve(ctx.root, url),
+      isAbsolute(url) || /^[^/]+:/.test(url) ? url : prefix + url,
     );
     return { root: ctx.root, fullName, upstreamRef, remote, pushUrls, destination, local, expected, behind };
   }
