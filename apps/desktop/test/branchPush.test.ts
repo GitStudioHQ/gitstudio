@@ -456,3 +456,32 @@ test("a leased relative push preserves .. after a directory symlink", { skip: pr
     cleanup();
   }
 });
+
+test("leased pushes honor the reviewed remote's receivepack command", async () => {
+  const { work, remote, git, cleanup } = repoWithRemote();
+  try {
+    const ref = "refs/heads/topic";
+    git("checkout", "-qb", "topic");
+    git("commit", "--allow-empty", "-qm", "published");
+    git("push", "-qu", "origin", "topic");
+    git("commit", "--amend", "--allow-empty", "-qm", "local");
+    const repos = new RepoStore([]);
+    await repos.open(work);
+    const bridge = new GitBridge(repos);
+    const original = await bridge.planLease(ref);
+    assert.ok(original);
+    git("config", "remote.origin.receivepack", "gitstudio-missing-receive-pack");
+    const changed = await bridge.branchPush(ref, original);
+    assert.equal(changed.ok, false);
+    assert.equal(changed.expected, true);
+
+    const reviewed = await bridge.planLease(ref);
+    assert.ok(reviewed);
+    const failed = await bridge.branchPush(ref, reviewed);
+    assert.equal(failed.ok, false);
+    assert.match(failed.message ?? "", /gitstudio-missing-receive-pack/);
+    assert.equal(git("-C", remote, "rev-parse", ref).trim(), original.expected);
+  } finally {
+    cleanup();
+  }
+});

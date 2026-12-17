@@ -7,7 +7,7 @@
 // shared by both hosts).
 
 import { readFile, readdir, writeFile, lstat, readlink } from "node:fs/promises";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
 import { existsSync } from "node:fs";
 import { continueRebase, skipRebase } from "@gitstudio/git-service/RebaseRunner";
@@ -2693,6 +2693,10 @@ export class GitBridge {
   }
 
   async planLease(fullName: string, ctx = this.ctx()): Promise<BranchLease | null> {
+    return (await this.planLeasePush(fullName, ctx))?.lease ?? null;
+  }
+
+  private async planLeasePush(fullName: string, ctx: GitContext | undefined) {
     if (!ctx || !localBranchOf(fullName)) return null;
     const info = await ctx.process.run([
       "for-each-ref",
@@ -2718,7 +2722,25 @@ export class GitBridge {
     const pushUrls = destinations.map((url) =>
       isAbsolute(url) || /^[^/]+:/.test(url) ? url : prefix + url,
     );
-    return { root: ctx.root, fullName, upstreamRef, remote, pushUrls, destination, local, expected, behind };
+    // Only inherit push transport settings. Copying refspecs, mirror or URLs
+    // could widen the push. Keep proxy credentials out of the renderer's lease.
+    const config = await ctx.process.run([
+      "config", "--null", "--get-regexp", "^remote\\..*\\.(receivepack|proxy|proxyauthmethod|vcs)$",
+    ]);
+    if (config.code !== 0 && config.code !== 1) return null; // 1 means no matches.
+    const transport: [string, string][] = [];
+    for (const entry of config.stdout.split("\0")) {
+      if (!entry) continue;
+      const split = entry.indexOf("\n");
+      const key = split < 0 ? entry : entry.slice(0, split);
+      const dot = key.lastIndexOf(".");
+      if (key.slice(0, dot) !== `remote.${remote}`) continue;
+      if (split < 0) return null;
+      transport.push([key.slice(dot + 1), entry.slice(split + 1)]);
+    }
+    const transportHash = createHash("sha256").update(JSON.stringify(transport)).digest("hex");
+    const lease = { root: ctx.root, fullName, upstreamRef, remote, pushUrls, transportHash, destination, local, expected, behind };
+    return { lease, transport };
   }
 
   async branchPush(fullName: string, lease?: BranchLease): Promise<CommitActionResult> {
@@ -2729,10 +2751,11 @@ export class GitBridge {
     return this.staged(async (ctx) => {
       if (lease !== undefined) {
         // A fetch during confirmation must never widen the approved lease.
-        const fresh = await this.planLease(fullName, ctx);
-        if (!fresh || !isDeepStrictEqual(fresh, lease)) {
+        const plan = await this.planLeasePush(fullName, ctx);
+        if (!plan || !isDeepStrictEqual(plan.lease, lease)) {
           return { ok: false, expected: true, message: l10n.t("Branch or upstream changed. Review the branch again before pushing.") };
         }
+        const { lease: fresh, transport } = plan;
         // Pin each push to the reviewed URL even if the remote is reconfigured.
         let changed = false;
         for (const url of fresh.pushUrls) {
@@ -2741,20 +2764,23 @@ export class GitBridge {
           const pinned = `gitstudio-${randomUUID()}`;
           const alias = `${pinned}:`;
           // Pass the key separately because the reviewed URL can contain "=".
-          const index = Number(process.env.GIT_CONFIG_COUNT || 0);
+          const env: Record<string, string> = {};
+          let index = Number(process.env.GIT_CONFIG_COUNT || 0);
+          const addConfig = (key: string, value: string) => {
+            env[`GIT_CONFIG_KEY_${index}`] = key;
+            env[`GIT_CONFIG_VALUE_${index}`] = value;
+            index++;
+          };
+          addConfig(`url.${url}.insteadOf`, alias);
+          for (const [key, value] of transport) addConfig(`remote.${pinned}.${key}`, value);
+          env.GIT_CONFIG_COUNT = String(index);
           const result = await ctx.process.run([
             "-c", `remote.${pinned}.url=${alias}`,
             "-c", `remote.${pinned}.pushurl=${alias}`,
             "push", "--porcelain", "--no-follow-tags",
             `--force-with-lease=${fresh.destination}:${fresh.expected}`,
             "--", pinned, `${fresh.local}:${fresh.destination}`,
-          ], {
-            env: {
-              GIT_CONFIG_COUNT: String(index + 1),
-              [`GIT_CONFIG_KEY_${index}`]: `url.${url}.insteadOf`,
-              [`GIT_CONFIG_VALUE_${index}`]: alias,
-            },
-          });
+          ], { env });
           if (result.code !== 0) {
             const stale = /^!\t[^\t\r\n]+\t\[rejected\] \(stale info\)\r?$/m.test(result.stdout);
             return { ...result, changed, expected: stale };
