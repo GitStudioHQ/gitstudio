@@ -7,6 +7,7 @@
 // shared by both hosts).
 
 import { readFile, readdir, writeFile, lstat, readlink } from "node:fs/promises";
+import { isDeepStrictEqual } from "node:util";
 import { existsSync } from "node:fs";
 import { continueRebase, skipRebase } from "@gitstudio/git-service/RebaseRunner";
 import type { RebaseOutcome } from "@gitstudio/git-service/RebaseRunner";
@@ -2706,7 +2707,10 @@ export class GitBridge {
     const counts = await ctx.process.run(["rev-list", "--left-right", "--count", `${local}...${expected}`, "--"]);
     const [ahead, behind] = counts.stdout.trim().split(/\s+/).map(Number);
     if (counts.code || !(ahead > 0 && behind > 0)) return null;
-    return { root: ctx.root, fullName, upstreamRef, remote, destination, local, expected, behind };
+    const urls = await ctx.process.run(["remote", "get-url", "--push", "--all", "--", remote]);
+    const pushUrls = urls.stdout.replace(/\r?\n$/, "").split(/\r?\n/);
+    if (urls.code || pushUrls.some((url) => !url)) return null;
+    return { root: ctx.root, fullName, upstreamRef, remote, pushUrls, destination, local, expected, behind };
   }
 
   async branchPush(fullName: string, lease?: BranchLease): Promise<CommitActionResult> {
@@ -2718,15 +2722,26 @@ export class GitBridge {
       if (lease !== undefined) {
         // A fetch during confirmation must never widen the approved lease.
         const fresh = await this.planLease(fullName, ctx);
-        if (!fresh || !lease || (Object.keys(fresh) as (keyof BranchLease)[]).some((k) => fresh[k] !== lease[k])) {
+        if (!fresh || !isDeepStrictEqual(fresh, lease)) {
           return { ok: false, expected: true, message: l10n.t("Branch or upstream changed. Review the branch again before pushing.") };
         }
-        return ctx.process.run([
-          "push",
-          "--no-follow-tags",
-          `--force-with-lease=${fresh.destination}:${fresh.expected}`,
-          "--", fresh.remote, `${fresh.local}:${fresh.destination}`,
-        ]);
+        // Pin each push to the reviewed URL even if the remote is reconfigured.
+        let changed = false;
+        for (const url of fresh.pushUrls) {
+          const result = await ctx.process.run([
+            "push", "--porcelain", "--no-follow-tags",
+            `--force-with-lease=${fresh.destination}:${fresh.expected}`,
+            "--", url, `${fresh.local}:${fresh.destination}`,
+          ]);
+          if (result.code !== 0) {
+            const stale = /^!\t[^\t\r\n]+\t\[rejected\] \(stale info\)\r?$/m.test(result.stdout);
+            return { ...result, changed, expected: stale };
+          }
+          changed = true;
+        }
+        // URL pushes don't refresh the remote-tracking ref. Preserve concurrent fetches.
+        await ctx.process.run(["update-ref", "-m", "update by push", fresh.upstreamRef, fresh.local, fresh.expected]);
+        return { ok: true };
       }
       // The upstream by its FULL name, as branchPullFf reads it: the short one
       // is "remotes/origin/x" beside a local branch called "origin/x".
