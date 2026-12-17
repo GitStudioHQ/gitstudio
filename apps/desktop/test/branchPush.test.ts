@@ -1,3 +1,4 @@
+import { resolve } from "node:path";
 import { canPushWithLease } from "../src/renderer/branchRequests";
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -363,6 +364,34 @@ test("a lease pins every push URL, even when another repository has the same tip
     assert.ok(!partial.expected);
     assert.equal(git("ls-remote", remote, ref).split("\t")[0], partialLease.local);
     assert.equal(git("ls-remote", mirror, ref).split("\t")[0], lease.local);
+  } finally {
+    cleanup();
+  }
+});
+
+test("a relative push path cannot be redirected by a remote with the same name", async () => {
+  const { work, remote, git, cleanup } = repoWithRemote();
+  try {
+    const ref = "refs/heads/topic";
+    git("checkout", "-qb", "topic");
+    git("commit", "--allow-empty", "-qm", "published");
+    git("push", "-qu", "origin", "topic");
+    git("clone", "--bare", "-q", remote, "backup.git");
+    git("remote", "add", "backup.git", remote);
+    git("remote", "set-url", "--push", "origin", "backup.git");
+    git("commit", "--amend", "--allow-empty", "-qm", "local");
+
+    const repos = new RepoStore([]);
+    await repos.open(work);
+    const bridge = new GitBridge(repos);
+    const lease = await bridge.planLease(ref);
+    assert.ok(lease);
+    const backup = resolve(lease.root, "backup.git");
+    assert.deepEqual(lease.pushUrls, [backup]);
+    const result = await bridge.branchPush(ref, lease);
+    assert.ok(result.ok, result.message);
+    assert.equal(git("ls-remote", backup, ref).split("\t")[0], lease.local);
+    assert.equal(git("ls-remote", remote, ref).split("\t")[0], lease.expected);
   } finally {
     cleanup();
   }

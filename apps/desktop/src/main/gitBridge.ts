@@ -17,7 +17,7 @@ import { stageOf } from "@gitstudio/engine/conflict/sides";
 import { ExpectedError } from "./expectedError";
 import { applyForDoor, checkoutOp, pullForDoor, stashGoneAnswer, type DoorApplied } from "./inTheWay";
 import { newBranchAtHead, type ApplyOp } from "@gitstudio/git-service/changesInTheWay";
-import { join, resolve, sep } from "node:path";
+import { isAbsolute, join, resolve, sep } from "node:path";
 import { tmpdir } from "node:os";
 import { computeGraphLayout } from "@gitstudio/engine/graph/layout";
 import type { GraphInputCommit } from "@gitstudio/engine/graph/layout";
@@ -2708,8 +2708,13 @@ export class GitBridge {
     const [ahead, behind] = counts.stdout.trim().split(/\s+/).map(Number);
     if (counts.code || !(ahead > 0 && behind > 0)) return null;
     const urls = await ctx.process.run(["remote", "get-url", "--push", "--all", "--", remote]);
-    const pushUrls = urls.stdout.replace(/\r?\n$/, "").split(/\r?\n/);
-    if (urls.code || pushUrls.some((url) => !url)) return null;
+    const destinations = urls.stdout.replace(/\r?\n$/, "").split(/\r?\n/);
+    if (urls.code || destinations.some((url) => !url)) return null;
+    // Git can interpret a relative path as a remote name. Keep transport URLs
+    // and scp-style addresses (a colon before the first slash) intact.
+    const pushUrls = destinations.map((url) =>
+      isAbsolute(url) || /^[^/]+:/.test(url) ? url : resolve(ctx.root, url),
+    );
     return { root: ctx.root, fullName, upstreamRef, remote, pushUrls, destination, local, expected, behind };
   }
 
