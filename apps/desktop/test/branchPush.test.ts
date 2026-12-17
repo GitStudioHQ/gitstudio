@@ -241,7 +241,9 @@ test("branch leases require divergence and protect a differently named upstream 
     const lease = await bridge.planLease(ref);
     assert.ok(lease);
     git("commit", "--allow-empty", "-qm", "new remote");
-    git("push", "-q", remote, "HEAD:published");
+    // Advance the bare repository without updating the local tracking ref.
+    git("-C", remote, "fetch", "-q", work, "HEAD:refs/heads/published");
+    assert.equal(git("rev-parse", lease.upstreamRef).trim(), lease.expected);
     const stale = await bridge.branchPush(ref, lease);
     assert.equal(stale.ok, false);
     assert.equal(stale.expected, true);
@@ -332,6 +334,7 @@ test("a lease pins every push URL, even when another repository has the same tip
     assert.ok(missing);
     const failure = await bridge.branchPush(ref, missing);
     assert.equal(failure.ok, false);
+    assert.equal(failure.changed, false);
     assert.ok(!failure.expected);
 
     git("remote", "set-url", "--push", "origin", remote);
@@ -349,6 +352,17 @@ test("a lease pins every push URL, even when another repository has the same tip
     for (const url of [remote, mirror]) {
       assert.equal(git("ls-remote", url, ref).split("\t")[0], lease.local);
     }
+
+    git("commit", "--amend", "--allow-empty", "-qm", "rewrite again");
+    git("remote", "set-url", "--push", "origin", work + "-missing.git", "mirror[.]git$");
+    const partialLease = await bridge.planLease(ref);
+    assert.ok(partialLease);
+    const partial = await bridge.branchPush(ref, partialLease);
+    assert.equal(partial.ok, false);
+    assert.equal(partial.changed, true);
+    assert.ok(!partial.expected);
+    assert.equal(git("ls-remote", remote, ref).split("\t")[0], partialLease.local);
+    assert.equal(git("ls-remote", mirror, ref).split("\t")[0], lease.local);
   } finally {
     cleanup();
   }

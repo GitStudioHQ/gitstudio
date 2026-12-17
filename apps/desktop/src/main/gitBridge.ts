@@ -3407,7 +3407,7 @@ export class GitBridge {
           /is now empty|nothing to commit|no changes .* patch already applied/i.test(both);
         return {
           ok: false,
-          changed: false,
+          changed: r.changed ?? false,
           // BOTH streams, stdout first. git splits one explanation across them
           // — `am --continue` puts "error: Failed to merge in the changes." on
           // stderr and the file it stopped on, plus what to do next, on stdout
