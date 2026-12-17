@@ -4208,7 +4208,10 @@ class App {
       } catch (e) {
         toast(cleanErr(e) || l10n.t("Couldn't {0}.", label), "error");
       }
-      if (sameRepo()) await refresh();
+      // The bridge holds replies until this tab returns and drops them on
+      // close. A switch invalidates confirmation, but a completed push still
+      // needs fresh branch counts and actions when we come back.
+      await refresh();
     };
     const items: MenuItem[] = [];
     const checkout: MenuItem = {
