@@ -4,6 +4,11 @@ All notable changes to **GitStudio** are documented here. This project adheres t
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+- Search remote branches grouped by remote when setting an upstream. **Remove tracking** clears the local branch’s upstream and keeps both branches and their commits.
+
 ## [1.28.0] - 2026-12-16
 
 ### Added

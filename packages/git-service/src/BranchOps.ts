@@ -289,6 +289,11 @@ export class BranchOps {
     return { ok: r.code === 0, code: r.code, stderr: r.stderr, stdout: r.stdout };
   }
 
+  async unsetUpstream(branch: string, opts?: GitRunOptions): Promise<BranchOpResult> {
+    const r = await this.proc.run(["branch", "--unset-upstream", "--", branch], { signal: opts?.signal });
+    return { ok: r.code === 0, code: r.code, stderr: r.stderr, stdout: r.stdout };
+  }
+
   /** `git branch --set-upstream-to=<upstream> <branch>`. */
   async setUpstream(
     branch: string,

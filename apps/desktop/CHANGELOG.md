@@ -9,6 +9,11 @@ The VS Code / Cursor extension has its own changelog at
 separately — desktop releases are tagged `app-v*`, extension releases `ext-v*` —
 but they share the same engine, so most Git behaviour lands in both at once.
 
+## [Unreleased]
+
+### Added
+- Search remote branches grouped by remote when setting an upstream. **Remove tracking** clears the local branch’s upstream and keeps both branches and their commits.
+
 ## [2.13.0] - 2026-12-16
 
 ### Added

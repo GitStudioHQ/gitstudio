@@ -664,3 +664,29 @@ test("formWithRetry: cancelling abandons it, and a submit that always fails stop
   assert.equal(opened, 20);
   await settle();
 });
+
+test("upstream picker groups remotes, selects the current ref and submits a filtered full name", async () => {
+  const refs = ["fork/topic", "origin/main", "origin/topic"].map((name) => ({ name, fullName: "refs/remotes/" + name }));
+  const answer = d.promptUpstream("topic", "refs/remotes/origin/main", refs);
+  const select = overlay()!.querySelector("select")!;
+  assert.equal(select.querySelectorAll("optgroup").length, 2);
+  assert.equal(select.value, "refs/remotes/origin/main");
+  input().value = "missing";
+  fire(input(), "input");
+  assert.ok(okBtn().disabled);
+  input().value = "FORK";
+  fire(input(), "input");
+  okBtn().click();
+  assert.equal(await answer, "refs/remotes/fork/topic");
+});
+
+test("removal works with a gone upstream and differs from dismissing an unpublished branch", async () => {
+  const remove = d.promptUpstream("topic", "origin/gone", []);
+  assert.ok(okBtn().disabled);
+  cancelBtn().click();
+  assert.equal(await remove, null);
+  const cancel = d.promptUpstream("topic", undefined, []);
+  assert.ok(cancelBtn().disabled);
+  overlay()!.querySelectorAll(".mini-btn")[1].click();
+  assert.equal(await cancel, undefined);
+});

@@ -809,3 +809,89 @@ export async function formWithRetry<V>(
   }
   return undefined;
 }
+
+/** A full remote ref sets tracking, null removes it, undefined cancels. */
+export function promptUpstream(
+  branch: string,
+  current: string | undefined,
+  refs: readonly { name: string; fullName: string }[],
+): Promise<string | null | undefined> {
+  return new Promise((resolve) => {
+    modal((close) => {
+      const card = mk("div", "modal-card");
+      const title = mk("div", "modal-title");
+      title.textContent = l10n.t("Set upstream for {0}", branch);
+      const filter = document.createElement("input");
+      filter.className = "modal-input";
+      filter.type = "search";
+      filter.placeholder = l10n.t("Filter branches…");
+      filter.setAttribute("aria-label", filter.placeholder);
+      const select = document.createElement("select");
+      select.className = "modal-input";
+      select.setAttribute("aria-label", l10n.t("remote branch"));
+      const actions = mk("div", "modal-actions");
+      actions.style.flexWrap = "wrap";
+      const remove = document.createElement("button");
+      remove.className = "mini-btn";
+      remove.textContent = l10n.t("Remove tracking");
+      remove.style.marginRight = "auto";
+      remove.disabled = !current;
+      remove.addEventListener("click", () => { resolve(null); close(); });
+      const cancel = mk("button", "mini-btn");
+      cancel.textContent = l10n.t("Cancel");
+      cancel.addEventListener("click", close);
+      const ok = document.createElement("button");
+      ok.className = "btn btn-primary modal-ok";
+      ok.textContent = l10n.t("Set upstream");
+      ok.addEventListener("click", () => {
+        if (!select.value) return;
+        resolve(select.value);
+        close();
+      });
+      const option = (label: string, value: string): HTMLOptionElement => {
+        const item = document.createElement("option");
+        item.textContent = label;
+        item.value = value;
+        return item;
+      };
+      const render = (): void => {
+        const query = filter.value.trim().toLowerCase();
+        const groups = new Map<string, HTMLOptGroupElement>();
+        let selected = "";
+        select.replaceChildren();
+        for (const ref of refs) {
+          const label = ref.fullName.slice("refs/remotes/".length);
+          if (!label.toLowerCase().includes(query)) continue;
+          const remote = label.split("/")[0];
+          let group = groups.get(remote);
+          if (!group) {
+            group = document.createElement("optgroup");
+            group.label = remote;
+            groups.set(remote, group);
+            select.append(group);
+          }
+          group.append(option(label, ref.fullName));
+          if (current === ref.fullName || current === ref.name || (query && !selected)) selected = ref.fullName;
+        }
+        if (!groups.size) {
+          select.append(option(refs.length ? l10n.t("No branches match") : l10n.t("No remote branches"), ""));
+        } else if (!selected) {
+          select.prepend(option(current?.replace(/^refs\/remotes\//, "") || l10n.t("remote branch"), ""));
+        }
+        select.value = selected;
+        select.disabled = !groups.size;
+        ok.disabled = !selected;
+      };
+      filter.addEventListener("input", render);
+      filter.addEventListener("keydown", (event) => {
+        if (event.key === "ArrowDown") select.focus();
+        if (event.key === "Enter" && !event.isComposing) ok.click();
+      });
+      select.addEventListener("change", () => { ok.disabled = !select.value; });
+      render();
+      actions.append(remove, cancel, ok);
+      card.append(title, filter, select, actions);
+      return { card, label: title.textContent, focusEl: filter, onClose: () => resolve(undefined) };
+    });
+  });
+}

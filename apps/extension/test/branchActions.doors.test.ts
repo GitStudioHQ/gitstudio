@@ -447,6 +447,24 @@ test("set upstream from the palette: picks the branch, then a remote branch (not
   assert.deepEqual(said("status"), ["$(check) Set upstream of topic → origin/other"]);
 });
 
+test("tracked branch preselects its remote and can remove tracking even after pruning", async () => {
+  const w = world();
+  w.git("branch", "--track", "topic", "origin/main");
+  reset();
+  await actions.setUpstream(w.repos, node("topic"), w.refresh);
+  const spec = asked[0];
+  assert.ok(spec.kind === "pick");
+  assert.equal(spec.initialId, "refs/remotes/origin/main");
+  assert.equal(spec.choices[0].group, "origin");
+  assert.equal(spec.footerAction?.label, "Remove tracking");
+  w.git("update-ref", "-d", "refs/remotes/origin/main");
+  reset([[/^Set upstream for topic$/, "unset"]]);
+  await actions.setUpstream(w.repos, node("topic"), w.refresh);
+  assert.equal(cfg(w.git, "branch.topic.merge"), "");
+  assert.equal(cfg(w.git, "branch.topic.remote"), "");
+  assert.equal(w.git("rev-parse", "topic"), w.git("rev-parse", "main"));
+});
+
 test("set upstream, the remote branch not picked: nothing changes", async () => {
   const w = world();
   w.git("branch", "topic");

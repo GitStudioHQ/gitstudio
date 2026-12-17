@@ -80,7 +80,7 @@ import type { DiffWhitespace } from "./diffDefaults";
 import { waitForGit } from "./noGit";
 import { editorsCard } from "./views/editorsCard";
 import { aiChip, openAssistantTab, registerAssistantTab, streamInto, aiEnabled } from "./aiAssist";
-import { toast, clearToasts, confirmDialog, promptInline, promptChoice, promptMessage, openModal, type ToastAction } from "./dialogs";
+import { toast, clearToasts, confirmDialog, promptUpstream, promptInline, promptChoice, promptMessage, openModal, type ToastAction } from "./dialogs";
 import { refLabel, revealCandidate, storedFilterOf, withRef } from "@gitstudio/host-bridge/graphRefFilter";
 import { worktreeRemovalQuestion, worktreeRemovalRefusal } from "@gitstudio/host-bridge/worktreeRemoval";
 import { checkedOutElsewhereMessage } from "@gitstudio/host-bridge/branchElsewhere";
@@ -3976,7 +3976,7 @@ class App {
         ),
       );
     } else if (!b.upstream) {
-      pills.push(pill(l10n.t("unpublished"), "unpublished", l10n.t("This branch has never been pushed")));
+      pills.push(pill(l10n.t("unpublished"), "unpublished", l10n.t("No upstream")));
     }
 
     const chips: HTMLElement[] = [];
@@ -4346,9 +4346,13 @@ class App {
       icon: "cloud",
       onClick: () => {
         void (async (): Promise<void> => {
-          const up = await promptInline(l10n.t("Set upstream"), "origin/" + bn, b.upstream ?? "", l10n.t("Set upstream"));
-          if (up && up.trim())
-            await run(l10n.t("set upstream"), host.invoke("branch:setUpstream", { fullName: b.fullName, upstream: up.trim() }));
+          const choices = this.refs.filter((r) => r.type === "remote" && !isRemoteHead(r));
+          const up = await promptUpstream(bn, b.upstreamRef ?? b.upstream, choices);
+          if (up === null) {
+            await run(l10n.t("Remove tracking"), host.invoke("branch:unsetUpstream", { fullName: b.fullName }));
+          } else if (up) {
+            await run(l10n.t("set upstream"), host.invoke("branch:setUpstream", { fullName: b.fullName, upstream: up }));
+          }
         })();
       },
     });
