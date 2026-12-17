@@ -4200,14 +4200,10 @@ class App {
     ): Promise<void> => {
       try {
         const r = await p;
-        // A merge or rebase over uncommitted changes in its way asks Stash &
-        // Retry or Cancel (bridge.ts); cancelled, nothing ran and nothing is
-        // said. A refusal that is the user's state — the changes still in the
-        // way, a merge that stopped on conflicts — is said in the neutral
-        // tone, not as a failure.
-        if (r.cancelled) {
-          // nothing to say
-        } else if (!r.ok) toast(cleanErr(r.message) || l10n.t("Couldn't {0}.", label), r.expected ? "info" : "error");
+        // Cancellation leaves the branch unchanged. Rebuilding the view would
+        // remove the button the dialog just returned keyboard focus to.
+        if (r.cancelled) return;
+        if (!r.ok) toast(cleanErr(r.message) || l10n.t("Couldn't {0}.", label), r.expected ? "info" : "error");
         else toast(l10n.t("{0} ✓", label), "success");
       } catch (e) {
         toast(cleanErr(e) || l10n.t("Couldn't {0}.", label), "error");
