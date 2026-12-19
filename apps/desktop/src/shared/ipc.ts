@@ -2918,6 +2918,7 @@ export interface IpcChannels {
   "branch:rebase": [{ fullName: string } & StashFirst, CommitActionResult];
   /** Rename the local branch `fullName` to the NEW name `to` (a plain name). */
   "branch:rename": [{ fullName: string; to: string }, CommitActionResult];
+  "branch:hasUpstream": [{ fullName: string }, boolean];
   "branch:unsetUpstream": [{ fullName: string }, CommitActionResult];
   "branch:setUpstream": [{ fullName: string; upstream: string }, CommitActionResult];
   /** Delete a branch ON the remote. `was` is the commit the remote-tracking

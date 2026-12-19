@@ -4346,9 +4346,14 @@ class App {
       icon: "cloud",
       onClick: () => {
         void (async (): Promise<void> => {
+          const sameRepo = whileSameRepo();
+          // Config can track a branch outside the fetch refspec, with no ref to preselect.
+          const hasTracking = await host.invoke("branch:hasUpstream", { fullName: b.fullName });
+          if (!sameRepo()) return;
           const choices = this.refs.filter((r) => r.type === "remote" && !isRemoteHead(r));
-          const up = await promptUpstream(bn, b.upstreamRef ?? b.upstream, choices);
-          if (up === null) {
+          const up = await promptUpstream(bn, b.upstreamRef ?? b.upstream, hasTracking, choices);
+          if (!sameRepo()) return;
+          if (up === null && hasTracking) {
             await run(l10n.t("Remove tracking"), host.invoke("branch:unsetUpstream", { fullName: b.fullName }));
           } else if (up) {
             await run(l10n.t("set upstream"), host.invoke("branch:setUpstream", { fullName: b.fullName, upstream: up }));

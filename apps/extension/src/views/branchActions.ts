@@ -894,7 +894,11 @@ export async function setUpstream(
     /* ignore */
   }
   // A remote's HEAD pointer is not a branch to track.
-  const remoteHeads = await a.ctx.remotes.headRefs(refs);
+  // A narrow fetch refspec can hide an upstream configured by push -u.
+  const [remoteHeads, tracking] = await Promise.all([
+    a.ctx.remotes.headRefs(refs),
+    a.ctx.branches.upstreamOf(name),
+  ]);
   const remoteBranches = refs.filter((r) => r.type === "remote" && !r.symref && !remoteHeads.has(r.fullName));
   // Picked by FULL name, handed to git as one: `--set-upstream-to` resolves a
   // bare name like any revision, and a local branch or tag sharing a
@@ -903,7 +907,7 @@ export async function setUpstream(
     title: l10n.t("Set upstream for {0}", name),
     filter: true,
     initialId: remoteBranches.find((r) => r.name === ref.upstream)?.fullName,
-    footerAction: ref.upstream ? { id: "unset", label: l10n.t("Remove tracking") } : undefined,
+    footerAction: tracking ? { id: "unset", label: l10n.t("Remove tracking") } : undefined,
     emptyLabel: l10n.t("No remote branches"),
     choices: remoteBranches.map((r) => ({
       group: refShortName(r.fullName).split("/")[0],
@@ -916,7 +920,7 @@ export async function setUpstream(
   if (!upstream) {
     return;
   }
-  if (upstream === "unset" && ref.upstream) {
+  if (upstream === "unset" && tracking) {
     report(await a.ctx.branches.unsetUpstream(name), l10n.t("No upstream"), refresh, l10n.t("Remove tracking"));
     return;
   }

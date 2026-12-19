@@ -814,6 +814,7 @@ export async function formWithRetry<V>(
 export function promptUpstream(
   branch: string,
   current: string | undefined,
+  hasTracking: boolean,
   refs: readonly { name: string; fullName: string }[],
 ): Promise<string | null | undefined> {
   return new Promise((resolve) => {
@@ -835,7 +836,7 @@ export function promptUpstream(
       remove.className = "mini-btn";
       remove.textContent = l10n.t("Remove tracking");
       remove.style.marginRight = "auto";
-      remove.disabled = !current;
+      remove.disabled = !hasTracking;
       remove.addEventListener("click", () => { resolve(null); close(); });
       const cancel = mk("button", "mini-btn");
       cancel.textContent = l10n.t("Cancel");

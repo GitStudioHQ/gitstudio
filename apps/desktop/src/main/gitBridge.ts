@@ -3604,6 +3604,12 @@ export class GitBridge {
     return this.staged((ctx) => ctx.branches.rename(from, req.to));
   }
 
+  async branchHasUpstream(req: { fullName: string }): Promise<boolean> {
+    const name = localBranchOf(req.fullName);
+    const ctx = this.ctx();
+    return !!(name && ctx && await ctx.branches.upstreamOf(name));
+  }
+
   async branchUnsetUpstream(req: { fullName: string }): Promise<CommitActionResult> {
     const name = localBranchOf(req.fullName);
     if (!name) return notABranch("remove tracking from");
