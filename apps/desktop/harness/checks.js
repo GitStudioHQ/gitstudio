@@ -12264,7 +12264,18 @@
       const saves = () => window.__GS_INVOKED.filter((r) => r.channel === "stash:save");
       const tick = () => $('.dc-file[data-path="apps/desktop/esbuild.js"] .dc-ck');
       c.eq(stash()?.title, "Stash all changes…", "no checks means all");
+      const original = stash();
       tick()?.click();
+      $('.dc-file[data-path="apps/desktop/CHANGELOG.md"] .dc-hunk-twisty')?.click();
+      c.ok(stash() !== original && stash()?.disabled, "rebuilt toolbar waits for staging");
+      const other = () => $('.dc-file[data-path="apps/desktop/CHANGELOG.md"] .dc-ck');
+      other()?.click();
+      await settle(400);
+      c.ok(stash()?.disabled, "first completion cannot unlock the second write");
+      window.__finishStage();
+      await settle(800);
+      c.eq(stash()?.title, "Stash everything staged (2 files)", "both writes reflected");
+      other()?.click();
       stash()?.click();
       c.eq(saves().length, 0, "cannot stash everything while the tick is pending");
       await settle(800);

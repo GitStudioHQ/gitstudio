@@ -89,7 +89,7 @@ import type { BranchStart } from "../shared/branchStart";
 import { SUPPORT_LINKS, supportSentence } from "../shared/support";
 import { TerminalDock } from "./terminalDock";
 import { openCloneDialog } from "./cloneDialog";
-import { gget, peek, bust, bustEverywhere, dropCacheScope, setCacheScope, swr, sameData} from "./cache";
+import { cacheScope, gget, peek, bust, bustEverywhere, dropCacheScope, setCacheScope, swr, sameData} from "./cache";
 import { dropTabState } from "./tabState";
 import {
   el,
@@ -398,6 +398,8 @@ class App {
   private rowOrder: string[] = [];
   /** Paths being dragged right now; empty when no drag is in progress. */
   private dragPaths: string[] = [];
+  // Zero means the last write finished but its status has yet to be read.
+  private pendingStaging = new Map<string, number>();
   /** Relabels the toolbar's stash button whenever the selection changes. */
   private syncStashButton: (() => void) | undefined;
   /**
@@ -7448,6 +7450,7 @@ class App {
         toast(l10n.t("Select lines in the diff first."), "info");
         return;
       }
+      const finish = this.beginStaging();
       try {
         const boundaries = diffPanel.getSelectedBoundaries() ?? undefined;
         const r = await host.invoke("stage:lines", {
@@ -7460,8 +7463,9 @@ class App {
         else toast(openFile.staged ? l10n.t("Unstaged selected lines.") : l10n.t("Staged selected lines."), "success");
       } catch (e) {
         toast(cleanErr(e) || l10n.t("Couldn't apply the selected lines."), "error");
+      } finally {
+        finish();
       }
-      void this.repaintChanges();
     });
     const wsBtn = el("button", "topbar-icon dc-ws") as HTMLButtonElement;
     wsBtn.disabled = true;
@@ -7520,6 +7524,7 @@ class App {
     // not because the tree is clean, so it must not say "Working tree clean".
     let treeRead = false;
     const syncStashBtn = (): void => {
+      stashBtn.disabled = !treeRead || !this.changesHaveWork || this.pendingStaging.has(cacheScope());
       stashScope = checkedCount ? "checked" : this.selectionPaths();
       const n = stashScope === "checked" ? checkedCount : stashScope.length;
       const label = !treeRead
@@ -7561,12 +7566,6 @@ class App {
 
     const body = el("div", "dc-body");
     const lists = el("div", "dc-lists");
-    // A tick changes visually before Git answers. Don't let an immediate
-    // click run the previous scope (potentially the whole tree). The status
-    // repaint after staging or unstaging builds the next enabled button.
-    lists.addEventListener("click", (ev) => {
-      if (ev.target instanceof HTMLInputElement && ev.target.matches(".dc-ck")) stashBtn.disabled = true;
-    }, true);
     // ↑/↓ and j/k, the same as every other list in the app — and the same as the
     // app's own cheat sheet has been promising. Five lists wired this; the
     // LANDING view was not one of them, so the first list most people ever touch
@@ -7712,6 +7711,7 @@ class App {
       this.changesPanel = { root: this.currentRepo?.root ?? "", surface, panel: diffPanel };
       diffPanel.showEmpty(l10n.t("Select a file to view its diff."));
     }
+    diffPanel.beginStaging = () => this.beginStaging();
     this.activeMonacoView = diffPanel;
     // The toggle says what the panel does: Settings sets where comparisons
     // start, and a kept panel remembers what it was flipped to.
@@ -7725,10 +7725,12 @@ class App {
     // the app's landing view, for a working tree that had not changed. The
     // skeleton now appears only when there is genuinely nothing to show yet.
     let files: ChangedFile[];
+    const scope = cacheScope();
+    const afterStaging = this.pendingStaging.get(scope) === 0;
     const known = peek("status", undefined);
     if (known !== undefined) {
       files = known;
-      void gget("status", undefined, 0)
+      void gget("status", undefined, 0, { force: afterStaging })
         .then((fresh) => {
           // Drop an answer for a view the user has already left, and repaint
           // only on a real difference — a rebuild here would otherwise throw
@@ -7736,7 +7738,19 @@ class App {
           // few seconds for no reason.
           this.staleTreeWarned = false;
           if (this.currentView !== "changes" || !lists.isConnected) return;
-          if (sameData(fresh, known)) return;
+          if (afterStaging && this.pendingStaging.get(scope) === 0 && scope === cacheScope()) {
+            // Only unlock from a read that actually reached the cache. An
+            // invalidation can supersede a request even when it resolves.
+            if (peek("status", undefined) !== fresh) {
+              void this.showChangesView();
+              return;
+            }
+            this.pendingStaging.delete(scope);
+            if (sameData(fresh, known)) {
+              syncStashBtn();
+              return;
+            }
+          } else if (sameData(fresh, known)) return;
           void this.showChangesView();
         })
         .catch((e) => {
@@ -7754,7 +7768,11 @@ class App {
         });
     } else {
       try {
-        files = await gget("status", undefined, 3000);
+        files = await gget("status", undefined, 3000, { force: afterStaging });
+        if (!lists.isConnected || scope !== cacheScope()) return;
+        if (afterStaging && this.pendingStaging.get(scope) === 0) {
+          this.pendingStaging.delete(scope);
+        }
       } catch (e) {
         // A failed status load must not leave the skeleton spinning forever.
         lists.replaceChildren(
@@ -8007,7 +8025,6 @@ class App {
     // commit at all. Set on every render, before the empty-tree early return.
     this.changesHaveWork = files.length > 0;
     treeRead = true;
-    stashBtn.disabled = !this.changesHaveWork;
     this.syncCommitEnabled?.();
     // Rebuilt with the rows below, so a shift-range always covers what is on
     // screen rather than what was there before the last stage.
@@ -8236,11 +8253,15 @@ class App {
       ck.addEventListener("click", (ev) => {
         ev.stopPropagation();
         void (async () => {
-          const r = await host.invoke("hunks:stage", { path, index: h.index });
-          if (!r.ok) {
-            toast(r.message || l10n.t("Couldn't stage that change."), r.expected ? "info" : "error");
+          const finish = this.beginStaging();
+          try {
+            const r = await host.invoke("hunks:stage", { path, index: h.index });
+            if (!r.ok) {
+              toast(r.message || l10n.t("Couldn't stage that change."), r.expected ? "info" : "error");
+            }
+          } finally {
+            finish();
           }
-          void this.repaintChanges();
         })();
       });
       // 1-based, matching what an editor's gutter shows.
@@ -8949,17 +8970,21 @@ class App {
     selBar: HTMLElement,
   ): Promise<void> {
     const restore = channel === "discard" ? await this.beforeDiscard(paths) : undefined;
-    let failed = 0;
-    for (const path of paths) {
-      const r = await host.invoke(channel, path);
-      if (!r.ok) failed++;
+    const finish = this.beginStaging();
+    try {
+      let failed = 0;
+      for (const path of paths) {
+        const r = await host.invoke(channel, path);
+        if (!r.ok) failed++;
+      }
+      if (failed > 0) {
+        toast(failed === paths.length ? l10n.t("Nothing could be applied.") : l10n.t("{0} of {1} failed.", failed, paths.length), "error");
+      }
+      this.clearSelection(lists, selBar);
+      if (!failed) this.offerDiscardUndo(restore);
+    } finally {
+      finish();
     }
-    if (failed > 0) {
-      toast(failed === paths.length ? l10n.t("Nothing could be applied.") : l10n.t("{0} of {1} failed.", failed, paths.length), "error");
-    }
-    this.clearSelection(lists, selBar);
-    void this.repaintChanges();
-    if (!failed) this.offerDiscardUndo(restore);
   }
 
   /**
@@ -9058,11 +9083,25 @@ class App {
     if (this.currentView === "changes") void this.showChangesView();
   }
 
+  private beginStaging(): () => void {
+    const scope = cacheScope();
+    this.pendingStaging.set(scope, (this.pendingStaging.get(scope) ?? 0) + 1);
+    this.syncStashButton?.();
+    return () => {
+      const remaining = this.pendingStaging.get(scope)! - 1;
+      this.pendingStaging.set(scope, remaining);
+      if (remaining || scope !== cacheScope()) return;
+      bust("diff");
+      if (this.currentView === "changes") void this.showChangesView();
+    };
+  }
+
   private async changesAction(
     channel: "stage" | "unstage" | "discard" | "stageAll" | "unstageAll",
     path: string | undefined,
   ): Promise<void> {
     const restore = channel === "discard" && path ? await this.beforeDiscard([path]) : undefined;
+    const finish = this.beginStaging();
     try {
       const r =
         channel === "stageAll"
@@ -9081,8 +9120,9 @@ class App {
       }
     } catch (e) {
       toast(cleanErr(e) || l10n.t("The operation failed."), "error");
+    } finally {
+      finish();
     }
-    void this.repaintChanges();
   }
 
   private async doDesktopCommit(

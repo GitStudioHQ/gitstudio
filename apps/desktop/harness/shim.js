@@ -2540,7 +2540,13 @@
         : { ok: true, changed: true, was: "18c9d0e" },
     "branch:restoreRemote": () => ({ ok: true, changed: true }),
     "status": () => (params.get("clean") ? [] : changedFiles),
-    "stage": (path) => setChecked(path, true),
+    "hunks:list": () => [],
+    "stage": async (path) => {
+      if (params.has("stashchecks") && path.endsWith("CHANGELOG.md")) {
+        await new Promise((resolve) => { window.__finishStage = resolve; });
+      }
+      return setChecked(path, true);
+    },
     "unstage": (path) => setChecked(path, false),
     // The little external card that opens for an item living in ANOTHER
     // repository — Inbox and the cross-repo My Work rows both use it.

@@ -117,11 +117,13 @@ export async function gget<C extends IpcChannel>(
      * exactly as a rejection would.
      */
     cacheable?: (value: IpcResponse<C>) => boolean;
+    /** Start a new read even if a pre-mutation request is still pending. */
+    force?: boolean;
   },
 ): Promise<IpcResponse<C>> {
   const key = keyFor(channel, payload);
   const e = store.get(key);
-  if (e) {
+  if (e && !opts?.force) {
     if (e.pending) return e.pending as Promise<IpcResponse<C>>;
     if (Date.now() - e.at <= ttl) return e.value as IpcResponse<C>;
   }
