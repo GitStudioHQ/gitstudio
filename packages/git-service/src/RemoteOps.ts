@@ -47,6 +47,16 @@ export class RemoteOps {
     return parseRemoteVerbose(r.stdout);
   }
 
+  /** Resolve ambiguous HEAD suffixes only when symref metadata isn't enough.
+   * Both remote names and branch names can contain slashes. */
+  async headRefs(refs: readonly { type: string; fullName: string; symref?: string }[]): Promise<Set<string>> {
+    if (!refs.some((r) => r.type === "remote" && !r.symref && r.fullName.endsWith("/HEAD"))) {
+      return new Set();
+    }
+    const remotes = await this.list();
+    return new Set(remotes.map((r) => `refs/remotes/${r.name}/HEAD`));
+  }
+
   /** `git remote add <name> <url>`. */
   async add(
     name: string,

@@ -46,10 +46,13 @@ export function remoteRefParts(r: { fullName?: string; name: string }): { remote
  * names) says the same; the short name is the fallback for a ref without a
  * full one.
  */
-export function isRemoteHead(r: { name: string; fullName?: string; symref?: string }): boolean {
+export function isRemoteHead(r: { name: string; fullName?: string; symref?: string; remoteHead?: boolean }): boolean {
   if (r.symref) return true;
-  if (r.fullName) return /^refs\/remotes\/.+\/HEAD$/.test(r.fullName);
-  return r.name.endsWith("/HEAD");
+  if (r.remoteHead !== undefined) return r.remoteHead;
+  // Older payloads lack configured remotes. Recognise a single remote
+  // component or a HEAD shortened by Git to the remote's own name.
+  if (!r.fullName) return /^[^/]+\/HEAD$/.test(r.name);
+  return /^refs\/remotes\/[^/]+\/HEAD$/.test(r.fullName) || r.fullName === `refs/remotes/${r.name}/HEAD`;
 }
 
 /** A local branch's upstream as the remote and the branch on it — from

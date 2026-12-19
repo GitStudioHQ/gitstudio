@@ -20,6 +20,7 @@ test("the remote's HEAD, as refs:list carries it, is recognised", () => {
 
 test("a branch is not the remote's HEAD", () => {
   assert.equal(isRemoteHead({ name: "origin/main", fullName: "refs/remotes/origin/main" }), false);
+  assert.equal(isRemoteHead({ name: "origin/feature/HEAD", fullName: "refs/remotes/origin/feature/HEAD" }), false);
   // A branch that merely contains the word.
   assert.equal(isRemoteHead({ name: "origin/HEAD-fix", fullName: "refs/remotes/origin/HEAD-fix" }), false);
   assert.equal(isRemoteHead({ name: "origin/fix/HEADER", fullName: "refs/remotes/origin/fix/HEADER" }), false);

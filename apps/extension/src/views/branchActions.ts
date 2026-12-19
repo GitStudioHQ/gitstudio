@@ -894,7 +894,8 @@ export async function setUpstream(
     /* ignore */
   }
   // A remote's HEAD pointer is not a branch to track.
-  const remoteBranches = refs.filter((r) => r.type === "remote" && !r.symref && !r.fullName.endsWith("/HEAD"));
+  const remoteHeads = await a.ctx.remotes.headRefs(refs);
+  const remoteBranches = refs.filter((r) => r.type === "remote" && !r.symref && !remoteHeads.has(r.fullName));
   // Picked by FULL name, handed to git as one: `--set-upstream-to` resolves a
   // bare name like any revision, and a local branch or tag sharing a
   // remote-tracking branch's short name would answer first.

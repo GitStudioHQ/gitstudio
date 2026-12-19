@@ -731,6 +731,7 @@ export class GitBridge {
     }
     try {
       const refs = await ctx.refs.listRefs();
+      const remoteHeads = await ctx.remotes.headRefs(refs);
       // Copy the whole shape through. This mapper used to drop date, subject,
       // objectType and symref on the floor — every one of them already parsed
       // one layer down — which is why a remote branch or a tag reached the UI
@@ -748,6 +749,8 @@ export class GitBridge {
         ...(r.subject ? { subject: r.subject } : {}),
         ...(r.objectType ? { objectType: r.objectType } : {}),
         ...(r.symref ? { symref: r.symref } : {}),
+        ...(r.type === "remote" && !r.symref && r.fullName.endsWith("/HEAD")
+          ? { remoteHead: remoteHeads.has(r.fullName) } : {}),
         ...(r.who ? { who: r.who } : {}),
       }));
     } catch {
