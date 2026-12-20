@@ -694,3 +694,42 @@ test("removal works with a gone upstream and differs from dismissing an unpublis
   overlay()!.querySelectorAll(".mini-btn")[1].click();
   assert.equal(await cancel, undefined);
 });
+
+test("an unfetched upstream survives refresh and submits the case-preserving full ref", async () => {
+  const answer = d.promptUpstream("topic", undefined, false, []);
+  input().value = " origin/feature/New ";
+  fire(input(), "input");
+  overlays.dismissLayers();
+  assert.equal(input().value, " origin/feature/New ");
+  assert.equal(overlay()!.querySelector("select")!.value, "refs/remotes/origin/feature/New");
+  assert.equal(okBtn().disabled, false);
+  okBtn().click();
+  assert.equal(await answer, "refs/remotes/origin/feature/New");
+});
+
+test("switching repositories dismisses the upstream picker without submitting", async () => {
+  let sameRepo = true;
+  const answer = d.promptUpstream("topic", undefined, false, [], () => sameRepo);
+  overlays.dismissLayers();
+  assert.ok(overlay());
+  sameRepo = false;
+  overlays.dismissLayers();
+  assert.equal(overlay(), null);
+  assert.equal(await answer, undefined);
+});
+
+test("typed upstreams cannot reintroduce a hidden pointer or replace a partial branch match", async () => {
+  const answer = d.promptUpstream("topic", undefined, false, [
+    { name: "origin/alias", fullName: "refs/remotes/origin/alias", symref: "origin/main" },
+    { name: "origin/feature/x", fullName: "refs/remotes/origin/feature/x", remoteName: "origin" },
+  ]);
+  for (const value of ["origin/HEAD", "origin/alias", "origin/bad..ref", "missing/"]) {
+    input().value = value;
+    fire(input(), "input");
+    assert.ok(okBtn().disabled, value);
+  }
+  input().value = "feature/x";
+  fire(input(), "input");
+  okBtn().click();
+  assert.equal(await answer, "refs/remotes/origin/feature/x");
+});

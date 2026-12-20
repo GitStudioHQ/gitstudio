@@ -187,9 +187,17 @@ test("Set upstream to a remote branch that is not fetched yet fetches it, then s
   git("update-ref", "-d", "refs/remotes/origin/feature/y");
   const bridge = await bridgeOn(work);
 
-  const r = await bridge.branchSetUpstream({ fullName: "refs/heads/feature/x", upstream: "origin/feature/y" });
-  assert.equal(r.ok, true, r.message);
+  const short = await bridge.branchSetUpstream({ fullName: "refs/heads/feature/x", upstream: "origin/feature/y" });
+  assert.equal(short.ok, true, short.message);
   assert.equal(git("rev-parse", "--abbrev-ref", "feature/x@{upstream}").trim(), "origin/feature/y");
+
+  // The picker sends a full ref even when a local branch shares its short name.
+  git("branch", "--unset-upstream");
+  git("update-ref", "-d", "refs/remotes/origin/feature/y");
+  git("branch", "origin/feature/y");
+  const r = await bridge.branchSetUpstream({ fullName: "refs/heads/feature/x", upstream: "refs/remotes/origin/feature/y" });
+  assert.equal(r.ok, true, r.message);
+  assert.equal(git("rev-parse", "--symbolic-full-name", "feature/x@{upstream}").trim(), "refs/remotes/origin/feature/y");
 });
 
 test("Set upstream to a branch the remote does not have either is refused as the user's input", async () => {

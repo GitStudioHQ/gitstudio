@@ -3656,9 +3656,9 @@ export class GitBridge {
     upstream: string,
   ): Promise<{ ok: false; changed: false; expected?: true; message: string } | undefined> {
     const spelled = upstream.startsWith("refs/remotes/") ? upstream.slice("refs/remotes/".length) : upstream;
-    const remotes = (await ctx.remotes.list()).map((r) => r.name).sort((a, b) => b.length - a.length);
-    const remote = remotes.find((r) => spelled.startsWith(`${r}/`) && spelled.length > r.length + 1);
-    if (!remote) {
+    const resolveRemote = await ctx.remotes.branchResolver();
+    const target = resolveRemote(`refs/remotes/${spelled}`);
+    if (!target) {
       return {
         ok: false,
         changed: false,
@@ -3669,7 +3669,7 @@ export class GitBridge {
         ),
       };
     }
-    const branch = spelled.slice(remote.length + 1);
+    const { remote, branch } = target;
     // A remote name git takes but fetchPrBranch's stricter rule does not:
     // nothing to guess about, so git answers as it did before.
     if (!isSafeRemoteName(remote)) return undefined;
