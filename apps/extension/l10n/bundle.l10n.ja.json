@@ -1645,6 +1645,7 @@
  "Operation in progress": "操作が進行中です",
  "Or this GitHub sign-in can't see it.": "またはこの GitHub サインインでは見えません。",
  "Or this GitHub sign-in can't see it: a private repository needs an account with access to it.": "またはこの GitHub サインインでは見えません: プライベートリポジトリにはアクセス権のあるアカウントが必要です。",
+ "Other remotes": "その他のリモート",
  "Otherwise git labels it with the branch and its last commit.": "それ以外の場合、git はブランチと最後のコミットでラベル付けします。",
  "Outdated": "期限切れ",
  "Overview of the changes still to resolve — press to go there": "まだ解決が必要な変更の概要 — 押すとそこに移動します",

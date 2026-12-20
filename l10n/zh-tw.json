@@ -3198,6 +3198,7 @@
  "Organization {0}": "組織 {0}",
  "Organizations": "組織",
  "Origin": "源",
+ "Other remotes": "其他遠端儲存庫",
  "Otherwise git labels it with the branch and its last commit.": "否則 git 會用分支及其最後一次提交來標記它。",
  "Outdated": "已過時",
  "Output": "輸出",

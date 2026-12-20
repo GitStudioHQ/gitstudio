@@ -1645,6 +1645,7 @@
  "Operation in progress": "操作进行中",
  "Or this GitHub sign-in can't see it.": "或者此 GitHub 登录看不到它。",
  "Or this GitHub sign-in can't see it: a private repository needs an account with access to it.": "或者此 GitHub 登录看不到它：私有仓库需要拥有访问权限的账号。",
+ "Other remotes": "其他远程仓库",
  "Otherwise git labels it with the branch and its last commit.": "否则 git 会用分支及其最后一次提交来标记它。",
  "Outdated": "已过时",
  "Overview of the changes still to resolve — press to go there": "尚未解决更改的概览 — 按下可前往",

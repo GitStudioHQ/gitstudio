@@ -1645,6 +1645,7 @@
  "Operation in progress": "작업 진행 중",
  "Or this GitHub sign-in can't see it.": "또는 이 GitHub 로그인으로는 볼 수 없습니다.",
  "Or this GitHub sign-in can't see it: a private repository needs an account with access to it.": "또는 이 GitHub 로그인으로는 볼 수 없습니다: 비공개 리포지토리는 접근 권한이 있는 계정이 필요합니다.",
+ "Other remotes": "기타 원격 저장소",
  "Otherwise git labels it with the branch and its last commit.": "그렇지 않으면 git이 브랜치와 마지막 커밋으로 라벨을 붙입니다.",
  "Outdated": "오래됨",
  "Overview of the changes still to resolve — press to go there": "아직 해결할 변경 내용 개요 — 눌러서 이동",

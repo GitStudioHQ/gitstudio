@@ -3198,6 +3198,7 @@
  "Organization {0}": "조직 {0}",
  "Organizations": "조직",
  "Origin": "origin",
+ "Other remotes": "기타 원격 저장소",
  "Otherwise git labels it with the branch and its last commit.": "그렇지 않으면 git이 브랜치와 마지막 커밋으로 라벨을 붙입니다.",
  "Outdated": "오래됨",
  "Output": "출력",

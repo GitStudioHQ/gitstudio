@@ -1645,6 +1645,7 @@
  "Operation in progress": "Операция выполняется",
  "Or this GitHub sign-in can't see it.": "Либо этот вход GitHub не видит его.",
  "Or this GitHub sign-in can't see it: a private repository needs an account with access to it.": "Либо этот вход GitHub не видит его: приватному репозиторию нужна учётная запись с доступом к нему.",
+ "Other remotes": "Другие удалённые репозитории",
  "Otherwise git labels it with the branch and its last commit.": "Иначе git помечает его веткой и её последним коммитом.",
  "Outdated": "Устарело",
  "Overview of the changes still to resolve — press to go there": "Обзор изменений, которые ещё предстоит разрешить — нажмите, чтобы перейти туда",

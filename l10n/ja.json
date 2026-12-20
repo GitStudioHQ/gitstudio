@@ -3198,6 +3198,7 @@
  "Organization {0}": "組織 {0}",
  "Organizations": "組織",
  "Origin": "Origin",
+ "Other remotes": "その他のリモート",
  "Otherwise git labels it with the branch and its last commit.": "それ以外の場合、git はブランチと最後のコミットでラベル付けします。",
  "Outdated": "期限切れ",
  "Output": "出力",

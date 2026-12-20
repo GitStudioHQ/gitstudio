@@ -1645,6 +1645,7 @@
  "Operation in progress": "Operace probíhá",
  "Or this GitHub sign-in can't see it.": "Nebo toto přihlášení GitHub ho nevidí.",
  "Or this GitHub sign-in can't see it: a private repository needs an account with access to it.": "Nebo toto přihlášení GitHub ho nevidí: soukromý repozitář potřebuje účet s přístupem k němu.",
+ "Other remotes": "Další vzdálené repozitáře",
  "Otherwise git labels it with the branch and its last commit.": "Jinak ho git označí větví a jejím posledním commitem.",
  "Outdated": "Zastaralé",
  "Overview of the changes still to resolve — press to go there": "Přehled změn, které ještě zbývá vyřešit — stiskněte pro přechod tam",

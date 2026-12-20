@@ -1645,6 +1645,7 @@
  "Operation in progress": "Sürmekte olan bir işlem",
  "Or this GitHub sign-in can't see it.": "Veya bu GitHub oturum açma bunu göremiyor.",
  "Or this GitHub sign-in can't see it: a private repository needs an account with access to it.": "Veya bu GitHub oturum açma bunu göremiyor: özel bir depo, ona erişimi olan bir hesap gerektirir.",
+ "Other remotes": "Diğer Uzak Konumlar",
  "Otherwise git labels it with the branch and its last commit.": "Aksi halde git onu dalı ve son işlemesiyle etiketler.",
  "Outdated": "Güncelliğini kaybetmiş",
  "Overview of the changes still to resolve — press to go there": "Hâlâ çözülecek değişikliklerin genel görünümü — oraya gitmek için basın",

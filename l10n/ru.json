@@ -3198,6 +3198,7 @@
  "Organization {0}": "Организация {0}",
  "Organizations": "Организации",
  "Origin": "Origin",
+ "Other remotes": "Другие удалённые репозитории",
  "Otherwise git labels it with the branch and its last commit.": "Иначе git помечает его веткой и её последним коммитом.",
  "Outdated": "Устарело",
  "Output": "Вывод",

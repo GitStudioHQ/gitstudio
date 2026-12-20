@@ -1645,6 +1645,7 @@
  "Operation in progress": "Operação em andamento",
  "Or this GitHub sign-in can't see it.": "Ou este login do GitHub não pode vê-lo.",
  "Or this GitHub sign-in can't see it: a private repository needs an account with access to it.": "Ou este login do GitHub não pode vê-lo: um repositório privado precisa de uma conta com acesso a ele.",
+ "Other remotes": "Outros remotos",
  "Otherwise git labels it with the branch and its last commit.": "Caso contrário, o git o rotula com o branch e seu último commit.",
  "Outdated": "Desatualizado",
  "Overview of the changes still to resolve — press to go there": "Visão geral das alterações ainda a resolver — pressione para ir até lá",
