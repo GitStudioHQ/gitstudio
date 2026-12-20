@@ -7771,6 +7771,10 @@ class App {
         files = await gget("status", undefined, 3000, { force: afterStaging });
         if (!lists.isConnected || scope !== cacheScope()) return;
         if (afterStaging && this.pendingStaging.get(scope) === 0) {
+          if (peek("status", undefined) !== files) {
+            void this.showChangesView();
+            return;
+          }
           this.pendingStaging.delete(scope);
         }
       } catch (e) {
