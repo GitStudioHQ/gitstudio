@@ -893,13 +893,15 @@ export async function setUpstream(
   } catch {
     /* ignore */
   }
-  // A remote's HEAD pointer is not a branch to track.
   // A narrow fetch refspec can hide an upstream configured by push -u.
-  const [remoteHeads, tracking] = await Promise.all([
-    a.ctx.remotes.headRefs(refs),
+  const [resolveRemote, tracking] = await Promise.all([
+    a.ctx.remotes.branchResolver(),
     a.ctx.branches.upstreamOf(name),
   ]);
-  const remoteBranches = refs.filter((r) => r.type === "remote" && !r.symref && !remoteHeads.has(r.fullName));
+  const remoteBranches = refs
+    .filter((r) => r.type === "remote" && !r.symref)
+    .map((r) => ({ ...r, owner: resolveRemote(r.fullName) }))
+    .filter((r) => r.owner?.branch !== "HEAD");
   // Picked by FULL name, handed to git as one: `--set-upstream-to` resolves a
   // bare name like any revision, and a local branch or tag sharing a
   // remote-tracking branch's short name would answer first.
@@ -910,7 +912,7 @@ export async function setUpstream(
     footerAction: tracking ? { id: "unset", label: l10n.t("Remove tracking") } : undefined,
     emptyLabel: l10n.t("No remote branches"),
     choices: remoteBranches.map((r) => ({
-      group: refShortName(r.fullName).split("/")[0],
+      group: r.owner?.remote ?? l10n.t("Other remotes"),
       id: r.fullName,
       label: refShortName(r.fullName),
       icon: "cloud",

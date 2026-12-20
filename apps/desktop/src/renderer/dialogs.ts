@@ -815,7 +815,7 @@ export function promptUpstream(
   branch: string,
   current: string | undefined,
   hasTracking: boolean,
-  refs: readonly { name: string; fullName: string }[],
+  refs: readonly { name: string; fullName: string; remoteName?: string }[],
 ): Promise<string | null | undefined> {
   return new Promise((resolve) => {
     modal((close) => {
@@ -863,7 +863,7 @@ export function promptUpstream(
         for (const ref of refs) {
           const label = ref.fullName.slice("refs/remotes/".length);
           if (!label.toLowerCase().includes(query)) continue;
-          const remote = label.split("/")[0];
+          const remote = ref.remoteName ?? l10n.t("Other remotes");
           let group = groups.get(remote);
           if (!group) {
             group = document.createElement("optgroup");

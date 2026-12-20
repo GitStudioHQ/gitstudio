@@ -730,29 +730,32 @@ export class GitBridge {
       return [];
     }
     try {
-      const refs = await ctx.refs.listRefs();
-      const remoteHeads = await ctx.remotes.headRefs(refs);
+      const [refs, resolveRemote] = await Promise.all([ctx.refs.listRefs(), ctx.remotes.branchResolver()]);
       // Copy the whole shape through. This mapper used to drop date, subject,
       // objectType and symref on the floor — every one of them already parsed
       // one layer down — which is why a remote branch or a tag reached the UI
       // as a name and a sha with nothing to sort by, nothing to read, and no
       // way to tell an annotated tag from a lightweight one.
-      return refs.map((r) => ({
-        type: r.type,
-        name: r.name,
-        fullName: r.fullName,
-        sha: r.sha,
-        isCurrent: r.isCurrent,
-        upstream: r.upstream,
-        ...(r.gone ? { gone: true } : {}),
-        ...(r.date ? { date: r.date } : {}),
-        ...(r.subject ? { subject: r.subject } : {}),
-        ...(r.objectType ? { objectType: r.objectType } : {}),
-        ...(r.symref ? { symref: r.symref } : {}),
-        ...(r.type === "remote" && !r.symref && r.fullName.endsWith("/HEAD")
-          ? { remoteHead: remoteHeads.has(r.fullName) } : {}),
-        ...(r.who ? { who: r.who } : {}),
-      }));
+      return refs.map((r) => {
+        const owner = r.type === "remote" ? resolveRemote(r.fullName) : undefined;
+        return {
+          type: r.type,
+          name: r.name,
+          fullName: r.fullName,
+          sha: r.sha,
+          isCurrent: r.isCurrent,
+          upstream: r.upstream,
+          ...(r.gone ? { gone: true } : {}),
+          ...(r.date ? { date: r.date } : {}),
+          ...(r.subject ? { subject: r.subject } : {}),
+          ...(r.objectType ? { objectType: r.objectType } : {}),
+          ...(r.symref ? { symref: r.symref } : {}),
+          ...(owner ? { remoteName: owner.remote } : {}),
+          ...(r.type === "remote" && !r.symref && r.fullName.endsWith("/HEAD")
+            ? { remoteHead: owner?.branch === "HEAD" } : {}),
+          ...(r.who ? { who: r.who } : {}),
+        };
+      });
     } catch {
       return [];
     }

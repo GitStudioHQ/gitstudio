@@ -1,3 +1,4 @@
+import { remoteBranchOf } from "./BranchOps";
 import type { GitProcess, GitRunOptions } from "./GitProcess";
 
 /** A configured remote with its fetch + push URLs. */
@@ -47,14 +48,10 @@ export class RemoteOps {
     return parseRemoteVerbose(r.stdout);
   }
 
-  /** Resolve ambiguous HEAD suffixes only when symref metadata isn't enough.
-   * Both remote names and branch names can contain slashes. */
-  async headRefs(refs: readonly { type: string; fullName: string; symref?: string }[]): Promise<Set<string>> {
-    if (!refs.some((r) => r.type === "remote" && !r.symref && r.fullName.endsWith("/HEAD"))) {
-      return new Set();
-    }
-    const names = await this.names();
-    return new Set(names.map((name) => `refs/remotes/${name}/HEAD`));
+  /** Resolve a batch of refs against one snapshot of configured remote names. */
+  async branchResolver() {
+    const names = new Set(await this.names());
+    return (fullName: string) => remoteBranchOf(fullName, names);
   }
 
   /** `git remote add <name> <url>`. */

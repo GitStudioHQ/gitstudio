@@ -61,13 +61,19 @@ export function branchNameOf(fullName: string): string | undefined {
 
 /**
  * `refs/remotes/origin/feature/x` → `{ remote: "origin", branch: "feature/x" }`
- * — the pair `git push <remote> --delete <branch>` takes. The first segment is
- * the remote (a branch may contain slashes). Undefined for anything else.
+ * With configured names, match the longest complete remote prefix. Without
+ * them, retain the first-segment convention for callers without repository context.
  */
-export function remoteBranchOf(fullName: string): { remote: string; branch: string } | undefined {
+export function remoteBranchOf(fullName: string, names?: ReadonlySet<string>): { remote: string; branch: string } | undefined {
   if (!fullName.startsWith("refs/remotes/")) return undefined;
   const rest = fullName.slice("refs/remotes/".length);
-  const slash = rest.indexOf("/");
+  let slash = rest.indexOf("/");
+  if (names) {
+    slash = rest.lastIndexOf("/");
+    while (slash > 0 && !names.has(rest.slice(0, slash))) {
+      slash = rest.lastIndexOf("/", slash - 1);
+    }
+  }
   if (slash <= 0 || slash === rest.length - 1) return undefined;
   return { remote: rest.slice(0, slash), branch: rest.slice(slash + 1) };
 }

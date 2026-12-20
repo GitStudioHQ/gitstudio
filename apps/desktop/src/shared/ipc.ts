@@ -97,6 +97,8 @@ export interface RefInfo {
   /** For a remote's own HEAD ref, the DEFAULT branch it points at. (Written
    *  without the literal path, because the star-slash in it closes a comment.) */
   symref?: string;
+  /** Longest configured remote owning this remote-tracking ref. */
+  remoteName?: string;
   /** Exact configured remote HEAD match for non-symbolic refs ending in /HEAD. */
   remoteHead?: boolean;
 }

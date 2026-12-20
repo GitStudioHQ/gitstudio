@@ -52,6 +52,23 @@ test("the ref list carries each ref's subject, date, object kind and upstream", 
   assert.ok(refs.some((x) => x.type === "remote" && x.fullName === "refs/remotes/origin/main"));
 });
 
+test("desktop upstream groups use complete configured remote names", async () => {
+  const t = repo();
+  t.write("a.txt", "one");
+  t.commitAll("first");
+  // Git rejects overlapping names in remote add, but reads them from config.
+  for (const remote of ["team", "team/fork", "team/other"]) {
+    t.git("config", `remote.${remote}.url`, ".");
+    t.git("update-ref", `refs/remotes/${remote}/feature/x`, "HEAD");
+  }
+  t.git("update-ref", "refs/remotes/team/forked/main", "HEAD");
+  const refs = await t.bridge.refsList();
+  const group = (path: string) => refs.find((r) => r.fullName === `refs/remotes/${path}`)?.remoteName;
+  assert.equal(group("team/fork/feature/x"), "team/fork");
+  assert.equal(group("team/other/feature/x"), "team/other");
+  assert.equal(group("team/forked/main"), "team");
+});
+
 test("only configured remote HEADs and symbolic refs are excluded from upstream choices", async () => {
   const t = repo();
   t.write("a.txt", "one");

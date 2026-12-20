@@ -450,6 +450,23 @@ test("set upstream from the palette: picks the branch, then a remote branch (not
   assert.deepEqual(said("status"), ["$(check) Set upstream of topic → origin/feature/HEAD"]);
 });
 
+test("upstream picker groups by the longest configured remote name", async () => {
+  const w = world();
+  w.git("branch", "topic");
+  // Git rejects overlapping names in remote add, but reads them from config.
+  for (const remote of ["team", "team/fork", "team/other"]) {
+    w.git("config", `remote.${remote}.url`, ".");
+    w.git("update-ref", `refs/remotes/${remote}/feature/x`, "HEAD");
+  }
+  reset();
+  await actions.setUpstream(w.repos, node("topic"), w.refresh);
+  const spec = asked[0];
+  assert.ok(spec.kind === "pick");
+  for (const remote of ["team", "team/fork", "team/other"]) {
+    assert.equal(spec.choices.find((c) => c.id === `refs/remotes/${remote}/feature/x`)?.group, remote);
+  }
+});
+
 test("remove tracking works when push -u configured a branch outside the fetch refspec", async () => {
   const w = world();
   w.git("config", "remote.origin.fetch", "+refs/heads/main:refs/remotes/origin/main");

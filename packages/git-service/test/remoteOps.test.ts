@@ -81,11 +81,9 @@ test("names() lists a remote whose URL holds a space, which list() cannot delimi
   assert.equal((await remotes.add("spaced", spaced)).ok, true);
   assert.deepEqual(await remotes.names(), ["spaced"]);
   assert.deepEqual(await remotes.list(), [], "`-v` cannot split a URL with a space, so list() skips it");
-  const heads = await remotes.headRefs([
-    { type: "remote", fullName: "refs/remotes/spaced/HEAD" },
-    { type: "remote", fullName: "refs/remotes/spaced/feature/HEAD" },
-  ]);
-  assert.deepEqual(heads, new Set(["refs/remotes/spaced/HEAD"]));
+  const resolve = await remotes.branchResolver();
+  assert.deepEqual(resolve("refs/remotes/spaced/HEAD"), { remote: "spaced", branch: "HEAD" });
+  assert.deepEqual(resolve("refs/remotes/spaced/feature/HEAD"), { remote: "spaced", branch: "feature/HEAD" });
 });
 
 test("fetch brings in a remote's branches, --prune drops the stale ones, and prune() alone does too", async () => {
