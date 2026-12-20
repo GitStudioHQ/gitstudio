@@ -53,8 +53,8 @@ export class RemoteOps {
     if (!refs.some((r) => r.type === "remote" && !r.symref && r.fullName.endsWith("/HEAD"))) {
       return new Set();
     }
-    const remotes = await this.list();
-    return new Set(remotes.map((r) => `refs/remotes/${r.name}/HEAD`));
+    const names = await this.names();
+    return new Set(names.map((name) => `refs/remotes/${name}/HEAD`));
   }
 
   /** `git remote add <name> <url>`. */
