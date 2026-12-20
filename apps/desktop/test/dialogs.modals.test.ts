@@ -666,26 +666,30 @@ test("formWithRetry: cancelling abandons it, and a submit that always fails stop
 });
 
 test("upstream picker groups remotes, selects the current ref and submits a filtered full name", async () => {
-  const refs = ["fork/topic", "origin/main", "origin/topic"].map((name) => ({ name, fullName: "refs/remotes/" + name }));
-  const answer = d.promptUpstream("topic", "refs/remotes/origin/main", refs);
+  const refs = [
+    { remoteName: "team/fork", name: "team/fork/topic" },
+    { remoteName: "team/other", name: "team/other/main" },
+    { remoteName: "team/other", name: "team/other/topic" },
+  ].map((ref) => ({ ...ref, fullName: "refs/remotes/" + ref.name }));
+  const answer = d.promptUpstream("topic", "refs/remotes/team/other/main", true, refs);
   const select = overlay()!.querySelector("select")!;
   assert.equal(select.querySelectorAll("optgroup").length, 2);
-  assert.equal(select.value, "refs/remotes/origin/main");
+  assert.equal(select.value, "refs/remotes/team/other/main");
   input().value = "missing";
   fire(input(), "input");
   assert.ok(okBtn().disabled);
   input().value = "FORK";
   fire(input(), "input");
   okBtn().click();
-  assert.equal(await answer, "refs/remotes/fork/topic");
+  assert.equal(await answer, "refs/remotes/team/fork/topic");
 });
 
 test("removal works with a gone upstream and differs from dismissing an unpublished branch", async () => {
-  const remove = d.promptUpstream("topic", "origin/gone", []);
+  const remove = d.promptUpstream("topic", "origin/gone", true, []);
   assert.ok(okBtn().disabled);
   cancelBtn().click();
   assert.equal(await remove, null);
-  const cancel = d.promptUpstream("topic", undefined, []);
+  const cancel = d.promptUpstream("topic", undefined, false, []);
   assert.ok(cancelBtn().disabled);
   overlay()!.querySelectorAll(".mini-btn")[1].click();
   assert.equal(await cancel, undefined);
