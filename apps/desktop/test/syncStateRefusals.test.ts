@@ -200,6 +200,20 @@ test("Set upstream to a remote branch that is not fetched yet fetches it, then s
   assert.equal(git("rev-parse", "--symbolic-full-name", "feature/x@{upstream}").trim(), "refs/remotes/origin/feature/y");
 });
 
+test("Set upstream fetches a missing branch from a configured remote with a slash", async () => {
+  const { work, git, remote } = clone();
+  git("remote", "add", "team/fork", remote);
+  git("push", "-q", "origin", "HEAD:refs/heads/feature/topic");
+  const upstream = "refs/remotes/team/fork/feature/topic";
+  assert.throws(() => git("rev-parse", "--verify", upstream));
+  const bridge = await bridgeOn(work);
+  const result = await bridge.branchSetUpstream({ fullName: "refs/heads/main", upstream });
+  assert.equal(result.ok, true, result.message);
+  assert.equal(git("rev-parse", "--symbolic-full-name", "main@{upstream}").trim(), upstream);
+  assert.equal(git("config", "branch.main.remote").trim(), "team/fork");
+  assert.equal(git("config", "branch.main.merge").trim(), "refs/heads/feature/topic");
+});
+
 test("Set upstream to a branch the remote does not have either is refused as the user's input", async () => {
   const { work, git } = clone();
   git("checkout", "-q", "-b", "feature/x");

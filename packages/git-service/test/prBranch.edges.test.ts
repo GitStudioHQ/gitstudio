@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import type { GitRunResult } from "../src/GitProcess";
 import type { PrGitRunner } from "../src/prCheckout";
 import {
+  fetchConfiguredBranch,
   fetchPrBranch,
   freeBranchName,
   moveLocalBranch,
@@ -71,6 +72,10 @@ test("names git would misread are refused before git runs", async () => {
   const spy = runner([], calls);
   assert.deepEqual(await fetchPrBranch(spy, { ...target, remote: "--upload-pack=x" }), { error: `"--upload-pack=x" isn't a remote name.` });
   assert.deepEqual(await fetchPrBranch(spy, { ...target, headRef: "a..b" }), { error: `"a..b" isn't a branch name git takes.` });
+  assert.deepEqual(await fetchPrBranch(spy, { ...target, remote: "team/fork" }), { error: `"team/fork" isn't a remote name.` });
+  for (const remote of ["team//fork", "team/../fork", "/team/fork", "team/-fork", "https://example.org/repo"]) {
+    assert.deepEqual(await fetchConfiguredBranch(spy, { ...target, remote }), { error: `"${remote}" isn't a remote name.` });
+  }
   assert.equal(await prBranchElsewhere(spy, { ...target, headRef: "-x" }), undefined);
   await assert.rejects(planPrBranch(spy, target, "a".repeat(40), "bad name"), /"bad name" isn't a branch name git takes\./);
   assert.deepEqual(await trackPrBranch(spy, target, "x.lock"), { code: 1, stdout: "", stderr: `"x.lock" isn't a branch name git takes.` });

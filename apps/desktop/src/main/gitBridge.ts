@@ -40,7 +40,7 @@ import {
 } from "@gitstudio/git-service/mergeInto";
 import { branchNameOf, remoteBranchOf } from "@gitstudio/git-service/BranchOps";
 import { headBranchName } from "@gitstudio/git-service/RefProvider";
-import { fetchPrBranch, isSafeBranchName, isSafeRemoteName } from "@gitstudio/git-service/prBranch";
+import { fetchConfiguredBranch, isSafeBranchName } from "@gitstudio/git-service/prBranch";
 import { listUnstagedHunks, stageHunks } from "@gitstudio/git-service/hunkStaging";
 import { setBlockStaged } from "@gitstudio/git-service/blockStaging";
 import { unresolvedConflictsMessage } from "@gitstudio/git-service/ConflictProvider";
@@ -3633,7 +3633,7 @@ export class GitBridge {
       // setUpstream". git's own hint is the fix: fetch it first. So a name
       // that resolves to nothing here, but reads as <remote>/<branch> for a
       // remote this repository has, is fetched into its remote-tracking ref
-      // (fetchPrBranch: the one ref git's own fetch keeps for it) and then set
+      // (fetchConfiguredBranch: the one ref git's own fetch keeps for it) and then set
       // — and one the remote does not have either is said as that, expected.
       const known = await ctx.process.run(["rev-parse", "--verify", "--quiet", `${req.upstream}^{commit}`]);
       if (known.code !== 0) {
@@ -3670,15 +3670,12 @@ export class GitBridge {
       };
     }
     const { remote, branch } = target;
-    // A remote name git takes but fetchPrBranch's stricter rule does not:
-    // nothing to guess about, so git answers as it did before.
-    if (!isSafeRemoteName(remote)) return undefined;
     // The branch half is TYPED, so a name git would never take is the user's
     // input, not our defect — said before anything runs.
     if (!isSafeBranchName(branch)) {
       return { ok: false, changed: false, expected: true, message: l10n.t("\"{0}\" isn't a branch name git takes.", branch) };
     }
-    const fetched = await fetchPrBranch(ctx.process, { remote, headRef: branch });
+    const fetched = await fetchConfiguredBranch(ctx.process, { remote, headRef: branch });
     if ("sha" in fetched) return undefined;
     if (fetched.gone) {
       return {
