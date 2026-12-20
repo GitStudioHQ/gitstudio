@@ -9437,6 +9437,7 @@ class App {
           name,
           kind: kind === "remoteHead" ? "remote" : kind === "tag" ? "tag" : "head",
           current: kind === "currentHead",
+          remoteHead: this.refs.find((r) => r.fullName === fullName)?.remoteHead,
           fullName,
         }),
       // The chip menu's "Merge <ref> into <current>" (issue #141).
@@ -10562,6 +10563,7 @@ class App {
         name: r.name,
         kind: r.type === "remote" ? "remote" : r.type === "tag" ? "tag" : "head",
         current: r.isCurrent,
+        remoteHead: r.remoteHead,
         // The checkout is planned from this, never from the short name.
         fullName: r.fullName,
       }));

@@ -24,6 +24,7 @@ import { computeHunks, applySelectedChanges } from "@gitstudio/engine/staging/ap
 import { selectionTakes, type LineRange } from "@gitstudio/engine/staging/applyLineChanges";
 import { computeChangeBlocks } from "@gitstudio/engine/staging/blockStaging";
 import { toOriginalSelection } from "@gitstudio/engine/staging/selectionStaging";
+import { listGraphRefs } from "@gitstudio/git-service/RefProvider";
 import { buildWireRows, wireRefs } from "@gitstudio/host-bridge/graphWire";
 import { combinedChanges } from "@gitstudio/git-service/combinedChanges";
 import { commitBlockerMessage } from "@gitstudio/git-service/StagingProvider";
@@ -672,7 +673,7 @@ export class GitBridge {
     g.currentHeadSha = "";
     let refs: GitRef[] = [];
     try {
-      refs = await ctx.refs.listRefs();
+      refs = await listGraphRefs(ctx);
     } catch {
       refs = [];
     }
