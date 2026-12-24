@@ -2788,7 +2788,7 @@
  "Replace the resolution already in {0}?": "Replace the resolution already in {0}?",
  "Replace what you typed with this": "Replace what you typed with this",
  "Replace with the left side's text": "Replace with the left side's text",
- "Replace {0} at {1} with {2} at {3}? This removes {4} from the remote branch, possibly including other people's work. Git will refuse if the remote tip changes.": "Replace {0} at {1} with {2} at {3}? This removes {4} from the remote branch, possibly including other people's work. Git will refuse if the remote tip changes.",
+ "Replace {0} at {1} with {2} at {3}? This removes {4} from the remote branch. Git will refuse if the remote tip changes.": "Replace {0} at {1} with {2} at {3}? This removes {4} from the remote branch. Git will refuse if the remote tip changes.",
  "Replay your {0} on top of {1}. Linear history, but your commits are rewritten with new shas.": "Replay your {0} on top of {1}. Linear history, but your commits are rewritten with new shas.",
  "Replaying": "Replaying",
  "Reply": "Reply",

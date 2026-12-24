@@ -4262,7 +4262,7 @@ class App {
             title: l10n.t("Force push with lease in {0}?", name),
             holdWhile: sameRepo,
             message: l10n.t(
-              "Replace {0} at {1} with {2} at {3}? This removes {4} from the remote branch, possibly including other people's work. Git will refuse if the remote tip changes.",
+              "Replace {0} at {1} with {2} at {3}? This removes {4} from the remote branch. Git will refuse if the remote tip changes.",
               `${lease.remote}/${lease.destination.slice("refs/heads/".length)}`,
               lease.expected.slice(0, 10), bn, lease.local.slice(0, 10), plural(lease.behind, "commit"),
             ),
