@@ -2312,6 +2312,7 @@
  "Nothing was asked for.": "Nothing was asked for.",
  "Nothing was named to edit.": "Nothing was named to edit.",
  "Nothing was named to open.": "Nothing was named to open.",
+ "Nothing was stashed — in at least one file, staged lines are right next to unstaged ones, and git can't separate them. Stage or unstage those lines together, then stash again.": "Nothing was stashed — in at least one file, staged lines are right next to unstaged ones, and git can't separate them. Stage or unstage those lines together, then stash again.",
  "Nothing was stashed — the files you selected are new ones git isn't tracking yet. Stash again with \"Include untracked files\" to put those away too.": "Nothing was stashed — the files you selected are new ones git isn't tracking yet. Stash again with \"Include untracked files\" to put those away too.",
  "Nothing was stashed — the only changes are new files git isn't tracking yet. Stash again with \"Include untracked files\" to put those away too.": "Nothing was stashed — the only changes are new files git isn't tracking yet. Stash again with \"Include untracked files\" to put those away too.",
  "Nothing was written to {0}.": "Nothing was written to {0}.",

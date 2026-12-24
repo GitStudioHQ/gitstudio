@@ -3004,6 +3004,7 @@
  "Nothing was named to edit.": "편집할 대상이 지정되지 않았습니다.",
  "Nothing was named to open.": "열 대상이 지정되지 않았습니다.",
  "Nothing was pruned": "정리된 것이 없습니다",
+ "Nothing was stashed — in at least one file, staged lines are right next to unstaged ones, and git can't separate them. Stage or unstage those lines together, then stash again.": "스태시된 항목이 없습니다. 하나 이상의 파일에서 스테이징된 줄이 스테이징되지 않은 줄과 바로 붙어 있어 git이 분리할 수 없습니다. 해당 줄을 함께 스테이징하거나 스테이징 해제한 후 다시 스태시하세요.",
  "Nothing was stashed — the files you selected are new ones git isn't tracking yet. Stash again with \"Include untracked files\" to put those away too.": "스태시된 것이 없습니다 — 선택한 파일은 git이 아직 추적하지 않는 새 파일입니다. 그것도 치우려면 \"추적되지 않는 파일 포함\"으로 다시 스태시하세요.",
  "Nothing was stashed — the only changes are new files git isn't tracking yet. Stash again with \"Include untracked files\" to put those away too.": "스태시된 것이 없습니다 — 유일한 변경 내용은 git이 아직 추적하지 않는 새 파일입니다. 그것도 치우려면 \"추적되지 않는 파일 포함\"으로 다시 스태시하세요.",
  "Nothing was written to {0}.": "{0}에 아무것도 기록되지 않았습니다.",

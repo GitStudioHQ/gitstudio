@@ -18,7 +18,6 @@ import type {
 } from "@gitstudio/host-bridge/commitDetailsProtocol";
 import { buildWireRows, wireRefs } from "@gitstudio/host-bridge/graphWire";
 import {
-  chipRefsUnderFilter,
   filterWalk,
   type FilterWalk,
   headInWalk,
@@ -1121,11 +1120,10 @@ export class CommitGraphPanel {
     const rows = buildWireRows({
       rows: layout.rows,
       records: this.records,
-      // Branch chips follow the filter: a branch the graph is not walked from
-      // draws no chip — the current one included, unless it is ticked. A tag
-      // on a drawn commit always does (#159). The details pane and the commit
-      // menu keep reading the full map — they describe the commit.
-      refsBySha: chipRefsUnderFilter(this.refsBySha, this.walk.refs),
+      // Every ref on a drawn commit, whatever the filter: it picks which
+      // HISTORY is drawn, and where a branch (#187) or a tag (#159) points is
+      // a fact about the commit, as under All.
+      refsBySha: this.refsBySha,
     });
     return { rows, totalColumns: layout.totalColumns };
   }

@@ -214,7 +214,7 @@ export interface StashSaveOutcome extends StashOpResult {
   blocker?: StashBlocker;
 }
 
-/** Why a `git stash push` succeeded without stashing anything. */
+/** Why a `git stash push` stashed nothing, when the reason is the user's state. */
 export type StashBlocker =
   /** Nothing was different from HEAD at all. */
   | "cleanTree"
@@ -224,7 +224,12 @@ export type StashBlocker =
    * unlike a clean tree, the user really does have work here, and it is one
    * checkbox away from being stashed.
    */
-  | "untrackedOnly";
+  | "untrackedOnly"
+  /**
+   * A staged-only stash whose staged lines touch unstaged ones in the same
+   * file: git cannot take one out without the other. Nothing changed.
+   */
+  | "stagedMixed";
 
 /**
  * What to tell the user about a `StashBlocker`. Lives beside the enum for the
@@ -254,6 +259,8 @@ export function stashBlockerMessage(
       return scope === "selection"
         ? l10n.t("Nothing was stashed — the files you selected are new ones git isn't tracking yet. Stash again with \"Include untracked files\" to put those away too.")
         : l10n.t("Nothing was stashed — the only changes are new files git isn't tracking yet. Stash again with \"Include untracked files\" to put those away too.");
+    case "stagedMixed":
+      return l10n.t("Nothing was stashed — in at least one file, staged lines are right next to unstaged ones, and git can't separate them. Stage or unstage those lines together, then stash again.");
   }
 }
 
@@ -352,8 +359,26 @@ export class StashProvider {
     // "Was there anything to stash?" is both the question the user actually has
     // and the one with a stable answer.
     const blocker = await this.nothingToStash(opts);
+    const before = opts?.stagedOnly ? await this.newest(opts) : undefined;
     const r = await this.proc.run(args, { signal: opts?.signal });
     if (r.code !== 0) {
+      // `--staged` stores the stash FIRST and takes the staged changes out of
+      // the working tree second. When they touch unstaged ones that second
+      // step fails ("patch does not apply … Cannot remove worktree changes",
+      // exit 1) with the index and the files as they were — and the stash
+      // already in the list, so a "failed" stash left an entry behind on every
+      // try. Take back the entry this call made; the user's work is all still
+      // in the index and the files. Told by the list, never by git's words.
+      if (opts?.stagedOnly && !blocker) {
+        const made = await this.newest(opts);
+        // Only an entry whose index is the index we still have: dropping it can
+        // lose nothing, even if some other program stashed in that instant.
+        const same = made && made !== before &&
+          (await this.proc.run(["diff", "--cached", "--quiet", `${made}^2`, "--"])).code === 0;
+        if (same && (await this.drop(made)).ok) {
+          return { ok: true, created: false, stderr: r.stderr, blocker: "stagedMixed" };
+        }
+      }
       // Two of these "failures" are user states wearing an error's clothes, and
       // only appear once a stash can be narrowed:
       //
@@ -376,6 +401,12 @@ export class StashProvider {
     return blocker
       ? { ok: true, created: false, stderr: r.stderr, blocker }
       : { ok: true, created: true, stderr: r.stderr };
+  }
+
+  /** The sha of the newest stash, or undefined when there is none. */
+  private async newest(opts?: GitRunOptions): Promise<string | undefined> {
+    const r = await this.proc.run(["rev-parse", "--verify", "--quiet", "refs/stash"], { signal: opts?.signal });
+    return r.code === 0 ? r.stdout.trim() || undefined : undefined;
   }
 
   /**

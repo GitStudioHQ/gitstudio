@@ -3004,6 +3004,7 @@
  "Nothing was named to edit.": "Nada foi nomeado para editar.",
  "Nothing was named to open.": "Nada foi nomeado para abrir.",
  "Nothing was pruned": "Nada foi limpo",
+ "Nothing was stashed — in at least one file, staged lines are right next to unstaged ones, and git can't separate them. Stage or unstage those lines together, then stash again.": "Nada foi guardado no stash — em pelo menos um arquivo, há linhas preparadas logo ao lado de linhas não preparadas, e o git não consegue separá-las. Prepare essas linhas juntas, ou remova-as juntas da preparação, e faça o stash novamente.",
  "Nothing was stashed — the files you selected are new ones git isn't tracking yet. Stash again with \"Include untracked files\" to put those away too.": "Nada foi guardado no stash — os arquivos que você selecionou são novos e o git ainda não os rastreia. Guarde no stash de novo com \"Include untracked files\" para guardar esses também.",
  "Nothing was stashed — the only changes are new files git isn't tracking yet. Stash again with \"Include untracked files\" to put those away too.": "Nada foi guardado no stash — as únicas alterações são arquivos novos que o git ainda não rastreia. Guarde no stash de novo com \"Include untracked files\" para guardar esses também.",
  "Nothing was written to {0}.": "Nada foi escrito em {0}.",

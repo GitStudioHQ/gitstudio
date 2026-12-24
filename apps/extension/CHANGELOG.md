@@ -4,6 +4,23 @@ All notable changes to **GitStudio** are documented here. This project adheres t
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+- **The Commit Graph labels every commit it shows, whatever "Show branches" is
+  set to** (#187). Under Current branch, Current + upstream, Local only or
+  branches ticked by hand, a shown commit now has the same branch labels as
+  under All, so you can see where main or origin/develop points without
+  leaving your branch's history. The commits shown are the same as before.
+- **Blame says how long ago in words, in your display language** (#182).
+  "3 minutes ago" or "3分钟前" instead of "3m", in the line annotation, the
+  status bar and the hover.
+
+### Fixed
+- Stashing only the staged changes, when they sit right next to unstaged ones in
+  the same file, no longer reports a git error while leaving a stash behind.
+  Git can't separate those lines, so GitStudio says so and changes nothing.
+
 ## [1.28.0] - 2026-12-16
 
 ### Added

@@ -11,7 +11,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import * as kit from "./graphPanel.kit";
 import { repoChange } from "../src/git/repoChange";
-import { relativeTime } from "../src/util/relativeTime";
+import { ageInWords } from "../src/util/relativeTime";
 
 /* eslint-disable @typescript-eslint/no-require-imports, @typescript-eslint/no-explicit-any */
 const { BlameController } = require("../src/blame/blameController") as typeof import("../src/blame/blameController");
@@ -137,7 +137,7 @@ test("the current line's commit is written after the line and summarised in the 
   focus(e);
   const ui = start(s);
   const [deco] = await kit.until(() => e.painted.get(ui.inline.id)?.length && e.painted.get(ui.inline.id), "inline blame");
-  const when = relativeTime(Date.parse("2021-06-01T00:00:00Z") / 1000);
+  const when = ageInWords(Date.parse("2021-06-01T00:00:00Z") / 1000, "en");
   assert.equal(deco.renderOptions.after.contentText, `  Ada Lovelace, ${when} • change f`);
   assert.deepEqual([deco.range.start.line, deco.range.start.character], [1, 3], "at the end of the line");
   assert.equal(ui.bar.text, `$(git-commit) Ada Lovelace, ${when}`);

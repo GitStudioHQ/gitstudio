@@ -30,7 +30,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { GitContext } from "@gitstudio/git-service/GitContext";
 import { computeGraphLayout } from "@gitstudio/engine/graph/layout";
 import { buildWireRows, wireRefs } from "@gitstudio/host-bridge/graphWire";
-import { chipRefsUnderFilter, refEntries } from "@gitstudio/host-bridge/graphRefFilter";
+import { refEntries } from "@gitstudio/host-bridge/graphRefFilter";
 import { Browser } from "../../../../scripts/merge-e2e/cdp";
 import { BODY_CLASS, VSCODE_THEMES, type VsCodeTheme } from "../../../../scripts/merge-e2e/themes";
 import { ChangesPage, stateMessage } from "../../test/changesPage";
@@ -156,7 +156,7 @@ async function graphData(dir: string) {
   });
   loaded.unshift({ sha: UNCOMMITTED, parents: [head] });
   const layout = computeGraphLayout(loaded, { colorCount: 8 });
-  const rows = buildWireRows({ rows: layout.rows, records, refsBySha: chipRefsUnderFilter(refsBySha, null) });
+  const rows = buildWireRows({ rows: layout.rows, records, refsBySha });
   const init = { type: "graphInit", rows, head, totalColumns: layout.totalColumns, hasMore: false, refFilter: null, refList: refEntries(refs) };
   const stats = await ctx.commitDetails.getCommitStats(loaded.filter((c) => c.sha !== UNCOMMITTED).map((c) => c.sha));
   const details: Record<string, unknown> = {};

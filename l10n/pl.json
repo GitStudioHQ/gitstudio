@@ -3004,6 +3004,7 @@
  "Nothing was named to edit.": "Nic nie wskazano do edycji.",
  "Nothing was named to open.": "Nic nie wskazano do otwarcia.",
  "Nothing was pruned": "Nic nie zostało wyczyszczone",
+ "Nothing was stashed — in at least one file, staged lines are right next to unstaged ones, and git can't separate them. Stage or unstage those lines together, then stash again.": "Niczego nie odłożono — w co najmniej jednym pliku wiersze w poczekalni sąsiadują z wierszami spoza niej i git nie potrafi ich rozdzielić. Dodaj te wiersze do poczekalni razem albo razem je z niej usuń, a następnie odłóż ponownie.",
  "Nothing was stashed — the files you selected are new ones git isn't tracking yet. Stash again with \"Include untracked files\" to put those away too.": "Nic nie zostało zapisane w schowku — wybrane pliki są nowe i git ich jeszcze nie śledzi. Zapisz ponownie w schowku z „Include untracked files”, aby odłożyć też je.",
  "Nothing was stashed — the only changes are new files git isn't tracking yet. Stash again with \"Include untracked files\" to put those away too.": "Nic nie zostało zapisane w schowku — jedynymi zmianami są nowe pliki, których git jeszcze nie śledzi. Zapisz ponownie w schowku z „Include untracked files”, aby odłożyć też je.",
  "Nothing was written to {0}.": "Nic nie zapisano do {0}.",

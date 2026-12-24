@@ -3004,6 +3004,7 @@
  "Nothing was named to edit.": "未指定要编辑的内容。",
  "Nothing was named to open.": "未指定要打开的内容。",
  "Nothing was pruned": "没有清理任何内容",
+ "Nothing was stashed — in at least one file, staged lines are right next to unstaged ones, and git can't separate them. Stage or unstage those lines together, then stash again.": "未储藏任何内容 — 至少有一个文件中，已暂存的行与未暂存的行紧挨在一起，git 无法将它们分开。请将这些行一起暂存或一起取消暂存，然后重新储藏。",
  "Nothing was stashed — the files you selected are new ones git isn't tracking yet. Stash again with \"Include untracked files\" to put those away too.": "未贮藏任何内容 — 你选择的文件是 git 尚未跟踪的新文件。请勾选 \"Include untracked files\" 再次贮藏，以便把这些也收起来。",
  "Nothing was stashed — the only changes are new files git isn't tracking yet. Stash again with \"Include untracked files\" to put those away too.": "未贮藏任何内容 — 唯一的更改是 git 尚未跟踪的新文件。请勾选 \"Include untracked files\" 再次贮藏，以便把这些也收起来。",
  "Nothing was written to {0}.": "未向 {0} 写入任何内容。",
