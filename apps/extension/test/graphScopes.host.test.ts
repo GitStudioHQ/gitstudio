@@ -6,6 +6,7 @@
 //     scope. Every preset ticks branches only, and chips were kept for ticked
 //     refs only, so "Current branch", "Current + upstream" and "Local only"
 //     drew no tag at all.
+//   · #187 — and so is a branch: a shown commit has the labels it has in All.
 //   · crash report #97's twin — an UNBORN HEAD made the unfiltered walk throw
 //     "ambiguous argument 'HEAD'". The host read that as an empty repository,
 //     so an orphan branch beside a whole history said "No commits yet".
@@ -104,10 +105,9 @@ for (const [scope, refs] of SCOPES) {
     const at = chipsAt(init, rel);
     assert.ok(at.includes("refs/tags/v1.0.0"), `${scope}: ${at.join(", ")}`);
     assert.ok(at.includes("refs/tags/release"), `${scope}: the tag named like a branch`);
-    const branchWalked = refs === null || refs.includes(LOCAL_BRANCHES);
-    assert.equal(at.includes("refs/heads/release"), branchWalked, `${scope}: the branch named release follows the scope`);
-    const upstreamWalked = refs === null || refs.includes(CURRENT_UPSTREAM);
-    assert.equal(at.includes("refs/remotes/origin/main"), upstreamWalked, `${scope}: origin/main follows the scope`);
+    // The scope picks the history, not the labels: branches too (#187).
+    assert.ok(at.includes("refs/heads/release"), `${scope}: the branch named release`);
+    assert.ok(at.includes("refs/remotes/origin/main"), `${scope}: origin/main`);
   });
 }
 
