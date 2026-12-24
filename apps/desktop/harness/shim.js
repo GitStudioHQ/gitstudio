@@ -2518,7 +2518,7 @@
       expected: "b".repeat(40), behind: 5,
     }),
     "branch:push": ({ fullName, lease }) =>
-      lease ? { ok: false, message: "stale info" } :
+      lease ? { ok: false, message: "The remote branch changed. Fetch and review it again." } :
       typeof fullName === "string" && fullName.startsWith("refs/heads/")
         ? { ok: true, changed: true }
         : { ok: false, changed: false, message: "Couldn't tell which branch to push — refresh and try again." },

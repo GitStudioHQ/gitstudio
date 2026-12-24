@@ -3434,6 +3434,7 @@
  "The rebase plan came back in an unexpected shape.": "The rebase plan came back in an unexpected shape.",
  "The rebase plan had no commits in it.": "The rebase plan had no commits in it.",
  "The release becomes visible to everyone with access to the repository, and its assets become downloadable.": "The release becomes visible to everyone with access to the repository, and its assets become downloadable.",
+ "The remote branch changed. Fetch and review it again.": "The remote branch changed. Fetch and review it again.",
  "The remote branch has commits that are not yours to replace. Pull them in (merge or rebase) and push again — a force push would delete them.": "The remote branch has commits that are not yours to replace. Pull them in (merge or rebase) and push again — a force push would delete them.",
  "The remote branch has commits this branch has never had — fetched in the background, ": "The remote branch has commits this branch has never had — fetched in the background, ",
  "The remote still has the version of this commit you rewrote, so a normal push was refused. Force pushing replaces only commits you rewrote — if anyone else's are there, it is refused.": "The remote still has the version of this commit you rewrote, so a normal push was refused. Force pushing replaces only commits you rewrote — if anyone else's are there, it is refused.",

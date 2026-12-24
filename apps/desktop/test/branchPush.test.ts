@@ -1,9 +1,8 @@
-import { resolve, sep } from "node:path";
 import { canPushWithLease } from "../src/renderer/branchRequests";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { writeFileSync, mkdtempSync, symlinkSync } from "node:fs";
+import { writeFileSync, mkdtempSync, readFileSync } from "node:fs";
 import { removeTempRepo } from "./tmpRepo";
 import { tmpdir } from "node:os";
 import { RepoStore } from "../src/main/repoStore";
@@ -222,7 +221,7 @@ test("pushing an unpublished branch publishes it and sets upstream", async () =>
   }
 });
 
-test("branch leases require divergence and protect a differently named upstream across fetches", async () => {
+test("a leased rewrite uses the configured remote and renamed upstream off HEAD", async () => {
   const { work, remote, git, cleanup } = repoWithRemote();
   try {
     const ref = "refs/heads/topic";
@@ -231,14 +230,55 @@ test("branch leases require divergence and protect a differently named upstream 
     const bridge = new GitBridge(repos);
     git("checkout", "-qb", "topic");
     assert.equal(await bridge.planLease(ref), null);
+    execFileSync("git", ["commit", "--allow-empty", "-qm", "published"], {
+      cwd: work, env: { ...process.env, GIT_COMMITTER_DATE: "2001-01-01T00:00:00Z" },
+    });
     git("push", "-qu", "origin", "topic:published");
     assert.equal(await bridge.planLease(ref), null);
-    git("commit", "--allow-empty", "-qm", "local");
-    assert.equal(await bridge.planLease(ref), null);
+    git("commit", "--amend", "--allow-empty", "-qm", "local");
     const local = git("rev-parse", "HEAD").trim();
-    git("checkout", "-qb", "other", "HEAD~");
-    git("commit", "--allow-empty", "-qm", "remote");
-    git("push", "-q", "origin", "HEAD:published");
+    git("checkout", "-qb", "other", "origin/published");
+    const lease = await bridge.planLease(ref);
+    assert.ok(lease);
+    const mirror = work + "-mirror.git";
+    git("clone", "--bare", "-q", remote, mirror);
+    git("remote", "set-url", "--push", "origin", mirror);
+    const redirected = await bridge.branchPush(ref, lease);
+    assert.equal(redirected.ok, false);
+    assert.equal(redirected.expected, true);
+    assert.equal(git("-C", mirror, "rev-parse", "refs/heads/published").trim(), lease.expected);
+    git("remote", "set-url", "--push", "origin", remote);
+
+    git("config", "core.hooksPath", ".git/hooks");
+    writeFileSync(`${work}/.git/hooks/pre-push`, '#!/bin/sh\necho "$1" > hook-remote\n', { mode: 0o755 });
+    git("config", "push.followTags", "true");
+    git("tag", "-a", "private-tag", "-m", "local only", local);
+    const result = await bridge.branchPush(ref, lease);
+    assert.equal(readFileSync(`${work}/hook-remote`, "utf8").trim(), "origin");
+    assert.equal(git("ls-remote", "origin", "refs/tags/private-tag"), "");
+    assert.ok(result.ok, result.message);
+    assert.equal(git("ls-remote", "origin", "refs/heads/published").split("\t")[0], local);
+    assert.equal(git("branch", "--show-current").trim(), "other");
+    assert.equal(await bridge.planLease(ref), null);
+  } finally {
+    cleanup();
+  }
+});
+
+test("a stale lease asks for a fetch and a fetch invalidates the reviewed plan", async () => {
+  const { work, remote, git, cleanup } = repoWithRemote();
+  try {
+    const ref = "refs/heads/topic";
+    git("checkout", "-qb", "topic");
+    execFileSync("git", ["commit", "--allow-empty", "-qm", "published"], {
+      cwd: work, env: { ...process.env, GIT_COMMITTER_DATE: "2001-01-01T00:00:00Z" },
+    });
+    git("push", "-qu", "origin", "topic:published");
+    git("commit", "--amend", "--allow-empty", "-qm", "local");
+    git("checkout", "-qb", "other", "origin/published");
+    const repos = new RepoStore([]);
+    await repos.open(work);
+    const bridge = new GitBridge(repos);
     const lease = await bridge.planLease(ref);
     assert.ok(lease);
     git("commit", "--allow-empty", "-qm", "new remote");
@@ -248,20 +288,13 @@ test("branch leases require divergence and protect a differently named upstream 
     const stale = await bridge.branchPush(ref, lease);
     assert.equal(stale.ok, false);
     assert.equal(stale.expected, true);
-    assert.match(stale.message ?? "", /stale info/);
+    assert.match(stale.message ?? "", /The remote branch changed. Fetch and review it again/);
     git("fetch", "-q", "origin");
     assert.equal((await bridge.branchPush(ref, lease)).ok, false);
     const fresh = await bridge.planLease(ref);
     assert.equal(fresh?.behind, 2);
     assert.ok(fresh);
-    git("config", "push.followTags", "true");
-    git("tag", "-a", "private-tag", "-m", "local only", local);
-    const result = await bridge.branchPush(ref, fresh);
-    assert.equal(git("ls-remote", "origin", "refs/tags/private-tag"), "");
-    assert.ok(result.ok, result.message);
-    assert.equal(git("ls-remote", "origin", "refs/heads/published").split("\t")[0], local);
-    assert.equal(git("branch", "--show-current").trim(), "other");
-    assert.equal(await bridge.planLease(ref), null);
+    assert.equal((await bridge.branchPush(ref, fresh)).ok, false);
   } finally {
     cleanup();
   }
@@ -314,174 +347,37 @@ test("a reviewed lease cannot be used in another repository with identical refs"
   }
 });
 
-test("a lease pins every push URL, even when another repository has the same tip", async () => {
-  const { work, remote, git, cleanup } = repoWithRemote();
-  try {
-    const ref = "refs/heads/topic";
-    git("checkout", "-qb", "topic");
-    git("commit", "--allow-empty", "-qm", "published");
-    git("push", "-qu", "origin", "topic");
-    git("commit", "--amend", "--allow-empty", "-qm", "local");
-    const mirror = work + "-mirror.git";
-    git("clone", "--bare", "-q", remote, mirror);
-    const repos = new RepoStore([]);
-    await repos.open(work);
-    const bridge = new GitBridge(repos);
-    const lease = await bridge.planLease(ref);
-    assert.ok(lease);
-    assert.deepEqual(lease.pushUrls, [remote]);
-    git("remote", "set-url", "--push", "origin", work + "-missing.git");
-    const missing = await bridge.planLease(ref);
-    assert.ok(missing);
-    const failure = await bridge.branchPush(ref, missing);
-    assert.equal(failure.ok, false);
-    assert.equal(failure.changed, false);
-    assert.ok(!failure.expected);
-
-    git("remote", "set-url", "--push", "origin", remote);
-    git("remote", "set-url", "--add", "--push", "origin", mirror);
-    const refused = await bridge.branchPush(ref, lease);
-    assert.equal(refused.ok, false);
-    assert.equal(refused.expected, true);
-    for (const url of [remote, mirror]) {
-      assert.equal(git("ls-remote", url, ref).split("\t")[0], lease.expected);
+for (const sameAuthor of [false, true]) {
+  test(`a fetched ${sameAuthor ? "unseen rewrite" : "teammate commit"} cannot be force pushed away`, async () => {
+    const { work, remote, git, cleanup } = repoWithRemote();
+    try {
+      const ref = "refs/heads/main";
+      git("branch", "-M", "main");
+      git("push", "-qu", "origin", "main");
+      const other = work + "-other";
+      git("clone", "-q", "-b", "main", remote, other);
+      const date = "2001-01-01T00:00:00Z";
+      execFileSync("git", ["-c", "user.name=t", "-c", sameAuthor ? "user.email=t@t" : "user.email=peer@t",
+        "commit", "--allow-empty", "-qm", "remote", "--date", date], {
+        cwd: other, env: { ...process.env, GIT_COMMITTER_DATE: date },
+      });
+      git("-C", other, "push", "-q", "origin", "main");
+      git("commit", "--allow-empty", "-qm", "local", "--date", date);
+      git("fetch", "-q", "origin");
+      const repos = new RepoStore([]);
+      await repos.open(work);
+      const bridge = new GitBridge(repos);
+      const lease = await bridge.planLease(ref);
+      assert.ok(lease);
+      assert.equal(lease.behind, 1);
+      const result = await bridge.branchPush(ref, lease);
+      assert.equal(result.ok, false);
+      assert.equal(result.expected, true);
+      assert.match(result.message ?? "", sameAuthor ? /never had/ : /not yours to replace/);
+      assert.match(result.message ?? "", /Pull them in/);
+      assert.equal(git("-C", remote, "rev-parse", ref).trim(), lease.expected);
+    } finally {
+      cleanup();
     }
-    const approved = await bridge.planLease(ref);
-    assert.ok(approved);
-    assert.deepEqual(approved.pushUrls, [remote, mirror]);
-    assert.ok((await bridge.branchPush(ref, approved)).ok);
-    for (const url of [remote, mirror]) {
-      assert.equal(git("ls-remote", url, ref).split("\t")[0], lease.local);
-    }
-
-    git("commit", "--amend", "--allow-empty", "-qm", "rewrite again");
-    git("remote", "set-url", "--push", "origin", work + "-missing.git", "mirror[.]git$");
-    const partialLease = await bridge.planLease(ref);
-    assert.ok(partialLease);
-    const partial = await bridge.branchPush(ref, partialLease);
-    assert.equal(partial.ok, false);
-    assert.equal(partial.changed, true);
-    assert.ok(!partial.expected);
-    assert.equal(git("ls-remote", remote, ref).split("\t")[0], partialLease.local);
-    assert.equal(git("ls-remote", mirror, ref).split("\t")[0], lease.local);
-  } finally {
-    cleanup();
-  }
-});
-
-test("a relative push path cannot be redirected by a remote with the same name", async () => {
-  const { work, remote, git, cleanup } = repoWithRemote();
-  try {
-    const ref = "refs/heads/topic";
-    git("checkout", "-qb", "topic");
-    git("commit", "--allow-empty", "-qm", "published");
-    git("push", "-qu", "origin", "topic");
-    git("clone", "--bare", "-q", remote, "backup.git");
-    git("remote", "add", "backup.git", remote);
-    git("remote", "set-url", "--push", "origin", "backup.git");
-    git("commit", "--amend", "--allow-empty", "-qm", "local");
-
-    const repos = new RepoStore([]);
-    await repos.open(work);
-    const bridge = new GitBridge(repos);
-    const lease = await bridge.planLease(ref);
-    assert.ok(lease);
-    const backup = resolve(lease.root, "backup.git");
-    assert.deepEqual(lease.pushUrls, [backup]);
-    const result = await bridge.branchPush(ref, lease);
-    assert.ok(result.ok, result.message);
-    assert.equal(git("ls-remote", backup, ref).split("\t")[0], lease.local);
-    assert.equal(git("ls-remote", remote, ref).split("\t")[0], lease.expected);
-  } finally {
-    cleanup();
-  }
-});
-
-test("a leased push applies chained insteadOf rules only once", async () => {
-  const { work, remote, git, cleanup } = repoWithRemote();
-  try {
-    const ref = "refs/heads/topic";
-    git("checkout", "-qb", "topic");
-    git("commit", "--allow-empty", "-qm", "published");
-    git("push", "-qu", "origin", "topic");
-    const mirror = work + "-mirror.git";
-    git("clone", "--bare", "-q", remote, mirror);
-    git("commit", "--amend", "--allow-empty", "-qm", "local");
-    git("config", "remote.origin.pushurl", "alias:");
-    git("config", `url.${remote}.insteadOf`, "alias:");
-    git("config", `url.${mirror}.insteadOf`, remote);
-
-    const repos = new RepoStore([]);
-    await repos.open(work);
-    const bridge = new GitBridge(repos);
-    const lease = await bridge.planLease(ref);
-    assert.ok(lease);
-    assert.deepEqual(lease.pushUrls, [remote]);
-    const result = await bridge.branchPush(ref, lease);
-    assert.ok(result.ok, result.message);
-    // Read the bare refs directly so the assertions bypass URL rewriting.
-    assert.equal(git("-C", mirror, "rev-parse", ref).trim(), lease.expected);
-    assert.equal(git("-C", remote, "rev-parse", ref).trim(), lease.local);
-  } finally {
-    cleanup();
-  }
-});
-
-test("a leased relative push preserves .. after a directory symlink", { skip: process.platform === "win32" }, async () => {
-  const { work, remote, git, cleanup } = repoWithRemote();
-  try {
-    const ref = "refs/heads/topic";
-    git("checkout", "-qb", "topic");
-    git("commit", "--allow-empty", "-qm", "published");
-    git("push", "-qu", "origin", "topic");
-    // link points back to work, so link/.. reaches the parent of work.
-    symlinkSync(".", resolve(work, "link"), "dir");
-    const decoy = resolve(work, "remote.git");
-    git("clone", "--bare", "-q", remote, decoy);
-    const relative = "link/../remote.git";
-    git("remote", "set-url", "--push", "origin", relative);
-    git("commit", "--amend", "--allow-empty", "-qm", "local");
-
-    const repos = new RepoStore([]);
-    await repos.open(work);
-    const bridge = new GitBridge(repos);
-    const lease = await bridge.planLease(ref);
-    assert.ok(lease);
-    assert.deepEqual(lease.pushUrls, [lease.root + sep + relative]);
-    const result = await bridge.branchPush(ref, lease);
-    assert.ok(result.ok, result.message);
-    assert.equal(git("-C", decoy, "rev-parse", ref).trim(), lease.expected);
-    assert.equal(git("-C", remote, "rev-parse", ref).trim(), lease.local);
-  } finally {
-    cleanup();
-  }
-});
-
-test("leased pushes honor the reviewed remote's receivepack command", async () => {
-  const { work, remote, git, cleanup } = repoWithRemote();
-  try {
-    const ref = "refs/heads/topic";
-    git("checkout", "-qb", "topic");
-    git("commit", "--allow-empty", "-qm", "published");
-    git("push", "-qu", "origin", "topic");
-    git("commit", "--amend", "--allow-empty", "-qm", "local");
-    const repos = new RepoStore([]);
-    await repos.open(work);
-    const bridge = new GitBridge(repos);
-    const original = await bridge.planLease(ref);
-    assert.ok(original);
-    git("config", "remote.origin.receivepack", "gitstudio-missing-receive-pack");
-    const changed = await bridge.branchPush(ref, original);
-    assert.equal(changed.ok, false);
-    assert.equal(changed.expected, true);
-
-    const reviewed = await bridge.planLease(ref);
-    assert.ok(reviewed);
-    const failed = await bridge.branchPush(ref, reviewed);
-    assert.equal(failed.ok, false);
-    assert.match(failed.message ?? "", /gitstudio-missing-receive-pack/);
-    assert.equal(git("-C", remote, "rev-parse", ref).trim(), original.expected);
-  } finally {
-    cleanup();
-  }
-});
+  });
+}

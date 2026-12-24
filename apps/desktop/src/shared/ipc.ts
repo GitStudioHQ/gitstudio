@@ -855,7 +855,6 @@ export interface PushActionResult extends CommitActionResult {
 /** Exact repository, destination and tips reviewed before a force push. */
 export interface BranchLease {
   pushUrls: string[];
-  transportHash: string;
   root: string;
   fullName: string;
   upstreamRef: string;

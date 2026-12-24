@@ -17281,7 +17281,7 @@
       $(".modal-ok")?.click();
       await settle(500);
       c.eq(pushes().at(-1)?.payload.lease?.expected, "b".repeat(40), "the reviewed lease reaches git");
-      c.match(text("#toast-stack") || "", /stale info/, "the rejection is visible");
+      c.match(text("#toast-stack") || "", /Fetch and review it again/, "the rejection is visible");
       await open();
       $$(".dropdown-item").find((el) => /^Fetch/.test(text(el)))?.click();
       await settle(700);
