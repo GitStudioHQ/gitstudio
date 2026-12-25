@@ -1563,6 +1563,7 @@
  "Nothing to undo": "Нечего отменять",
  "Nothing to undo for \"{0}\" — {1}": "Нечего отменять для «{0}» — {1}",
  "Nothing was pruned": "Ничего не очищено",
+ "Nothing was stashed — in at least one file, staged lines are right next to unstaged ones, and git can't separate them. Stage or unstage those lines together, then stash again.": "Ничего не спрятано: как минимум в одном файле проиндексированные строки стоят вплотную к непроиндексированным, и git не может их разделить. Проиндексируйте эти строки вместе или вместе уберите их из индекса, затем повторите.",
  "Nothing was stashed — the files you selected are new ones git isn't tracking yet. Stash again with \"Include untracked files\" to put those away too.": "Ничего не спрятано — выбранные файлы новые, git их пока не отслеживает. Спрячьте снова с «Включить неотслеживаемые файлы», чтобы убрать и их.",
  "Nothing was stashed — the only changes are new files git isn't tracking yet. Stash again with \"Include untracked files\" to put those away too.": "Ничего не спрятано — единственные изменения — новые файлы, которые git пока не отслеживает. Спрячьте снова с «Включить неотслеживаемые файлы», чтобы убрать и их.",
  "Nothing was written. {0} changed outside the merge editor: reload the merge, or keep that edit, first.": "Ничего не записано. {0} изменился за пределами редактора слияния: сначала перезагрузите слияние или сохраните это изменение.",

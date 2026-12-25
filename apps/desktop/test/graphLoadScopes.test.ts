@@ -12,6 +12,7 @@ import { initRepo, type BridgeRepo } from "./gitBridgeFixture";
 //   · #159 — a tag on a commit the scope draws is drawn as a chip in every
 //     scope. Every preset ticks branches only, and chips used to be kept for
 //     ticked refs only, so no preset ever drew a tag.
+//   · #187 — and so is a branch: the scope picks the history, not the labels.
 //   · crash report #97 — an UNBORN HEAD (fresh init, orphan branch, init +
 //     fetch) threw "ambiguous argument 'HEAD'" out of graph:load whenever any
 //     ref existed, and the graph showed an error instead of the other branches.
@@ -83,10 +84,7 @@ for (const [scope, refs] of SCOPES) {
     const atRel = chipsAt(page, rel);
     assert.ok(atRel.includes("refs/tags/v1.0.0"), `${scope}: the annotated tag — got ${atRel.join(", ")}`);
     assert.ok(atRel.includes("refs/tags/release"), `${scope}: the lightweight tag that shares a branch's name`);
-    // The branch "release" is chipped only where it is walked: under All and
-    // Local only. Its tag twin never stands in for it, nor it for the tag.
-    const branchWalked = refs === null || refs.includes(LOCAL_BRANCHES);
-    assert.equal(atRel.includes("refs/heads/release"), branchWalked, `${scope}: the branch named release`);
+    assert.ok(atRel.includes("refs/heads/release"), `${scope}: and the branch of that name (#187)`);
   });
 }
 
@@ -101,12 +99,16 @@ test("#159: the scope still chooses the history — a tag reaching only unwalked
   assert.deepEqual(chipsAt(all, sideTip), ["refs/heads/side", "refs/tags/side-only"], "under All it is both");
 });
 
-test("#159: branch chips still follow the scope — Current branch draws no origin/main chip, Current + upstream does", async () => {
+test("#187: a narrower scope draws fewer commits, and labels each one exactly as All does", async () => {
   const { bridge, c2 } = tagged();
+  const all = await bridge.graphLoad({ skip: 0, maxCount: 50, refs: null });
+  for (const [scope, refs] of [...SCOPES.slice(1), ["Only release, by hand", ["refs/heads/release"]] as [string, GraphRefFilter]]) {
+    const page = await bridge.graphLoad({ skip: 0, maxCount: 50, refs });
+    assert.ok(page.rows.length > 0 && page.rows.length < all.rows.length || refs?.includes(LOCAL_BRANCHES), `${scope}: narrows the history`);
+    for (const row of page.rows) assert.deepEqual(chipsAt(page, row.sha), chipsAt(all, row.sha), `${scope}: ${row.subject}`);
+  }
   const current = await bridge.graphLoad({ skip: 0, maxCount: 50, refs: [CURRENT_BRANCH] });
-  assert.deepEqual(chipsAt(current, c2), []);
-  const upstream = await bridge.graphLoad({ skip: 0, maxCount: 50, refs: [CURRENT_BRANCH, CURRENT_UPSTREAM] });
-  assert.deepEqual(chipsAt(upstream, c2), ["refs/remotes/origin/main"]);
+  assert.deepEqual(chipsAt(current, c2), ["refs/remotes/origin/main"], "where the upstream points, under Current branch");
 });
 
 // ── #97: an unborn HEAD ──────────────────────────────────────────────────────

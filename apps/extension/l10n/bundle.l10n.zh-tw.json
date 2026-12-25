@@ -1563,6 +1563,7 @@
  "Nothing to undo": "沒有可撤銷的內容",
  "Nothing to undo for \"{0}\" — {1}": "“{0}”沒有可撤銷的內容 — {1}",
  "Nothing was pruned": "沒有清理任何內容",
+ "Nothing was stashed — in at least one file, staged lines are right next to unstaged ones, and git can't separate them. Stage or unstage those lines together, then stash again.": "未儲藏任何內容 — 至少有一個檔案中，已暫存的行與未暫存的行緊鄰在一起，git 無法將它們分開。請將這些行一起暫存或一起取消暫存，然後重新儲藏。",
  "Nothing was stashed — the files you selected are new ones git isn't tracking yet. Stash again with \"Include untracked files\" to put those away too.": "未儲藏任何內容 — 你選擇的檔案是 git 尚未追蹤的新檔案。請勾選 \"Include untracked files\" 再次儲藏，以便把這些也收起來。",
  "Nothing was stashed — the only changes are new files git isn't tracking yet. Stash again with \"Include untracked files\" to put those away too.": "未儲藏任何內容 — 唯一的更改是 git 尚未追蹤的新檔案。請勾選 \"Include untracked files\" 再次儲藏，以便把這些也收起來。",
  "Nothing was written. {0} changed outside the merge editor: reload the merge, or keep that edit, first.": "沒有寫入任何內容。{0} 在合併編輯器之外被修改了：請先重新載入合併，或保留該編輯。",

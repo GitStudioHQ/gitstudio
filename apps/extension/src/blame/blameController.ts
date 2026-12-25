@@ -6,7 +6,7 @@ import { BlameNotCommittedError } from "@gitstudio/git-service/BlameProvider";
 import type { RepoManager, RepoEntry } from "../git/repoManager";
 import { touches } from "../git/repoChange";
 import { notice, notifyCopied } from "../ui/notify";
-import { relativeTime } from "../util/relativeTime";
+import { ageInWords } from "../util/relativeTime";
 import { setContext } from "../util/setContext";
 import { commitWebUrlIn } from "../util/remoteUrl";
 import { blameChangeSides, openSidesDiff, toRevisionUri } from "../history/revisionContentProvider";
@@ -976,19 +976,24 @@ class BlameHoverProvider implements vscode.HoverProvider {
 
 // --- Presentation helpers (pure, no editor state) --------------------------
 
+/** "3 minutes ago", in the editor's display language (issue #182). */
+function blameAge(commit: BlameCommit): string {
+  return ageInWords(commit.authorTime, vscode.env.language) ?? l10n.t("just now");
+}
+
 /** Inline label format: `  <Author>, <relative time> • <summary>`. */
 function inlineLabel(commit: BlameCommit): string {
   if (commit.sha === UNCOMMITTED_SHA) {
     return l10n.t("  You, now • Uncommitted changes");
   }
-  return `  ${commit.author}, ${relativeTime(commit.authorTime)} • ${truncate(commit.summary, 60)}`;
+  return `  ${commit.author}, ${blameAge(commit)} • ${truncate(commit.summary, 60)}`;
 }
 
 function statusBarText(commit: BlameCommit): string {
   if (commit.sha === UNCOMMITTED_SHA) {
     return l10n.t("$(git-commit) Uncommitted changes");
   }
-  return l10n.t("$(git-commit) {0}, {1}", commit.author, relativeTime(commit.authorTime));
+  return l10n.t("$(git-commit) {0}, {1}", commit.author, blameAge(commit));
 }
 
 function statusBarTooltip(commit: BlameCommit): vscode.MarkdownString {
@@ -1133,7 +1138,7 @@ function hoverMarkdown(commit: BlameCommit): vscode.MarkdownString {
     `$(account) ${escapeMarkdown(commit.author)} <${escapeMarkdown(commit.authorMail)}>\n\n`,
   );
   md.appendMarkdown(
-    l10n.t("$(calendar) {0} ({1})\n\n", escapeMarkdown(date.toLocaleString()), relativeTime(commit.authorTime)),
+    l10n.t("$(calendar) {0} ({1})\n\n", escapeMarkdown(date.toLocaleString()), blameAge(commit)),
   );
   const commitArg = encodeURIComponent(JSON.stringify([commit.sha]));
   md.appendMarkdown(

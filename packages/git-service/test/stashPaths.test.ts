@@ -91,6 +91,44 @@ test("staged-only stashing takes the index and leaves unstaged work", async () =
   assert.equal(git("diff", "--cached", "--name-only").trim(), "", "index is clean");
 });
 
+test("staged lines right next to unstaged ones: nothing is stashed, and no entry is left behind", async () => {
+  // git stores the stash, then fails to take the staged lines out of the file
+  // ("Cannot remove worktree changes", exit 1): the work was all still there,
+  // the app said the stash failed, and every try added another entry.
+  write("one.txt", "1\n2\n3\n4\n5\n6\n");
+  git("add", "one.txt");
+  git("commit", "-qm", "lines");
+  write("two.txt", "kept\n");
+  git("stash", "push", "-qm", "earlier"); // not ours to touch
+  const earlier = git("stash", "list", "--format=%H").trim();
+  write("one.txt", "1\nSTAGED\n3\n4\n5\n6\n");
+  git("add", "one.txt");
+  write("one.txt", "1\nSTAGED\nUNSTAGED\n4\n5\n6\n");
+  const index = git("ls-files", "-s");
+
+  const r = await ctx.stashes.save({ stagedOnly: true, message: "part" });
+  assert.equal(r.created, false);
+  assert.equal(r.blocker, "stagedMixed");
+  assert.equal(git("stash", "list", "--format=%H").trim(), earlier, "only the stash that was there before");
+  assert.equal(git("ls-files", "-s"), index, "the index is untouched");
+  assert.equal(read("one.txt"), "1\nSTAGED\nUNSTAGED\n4\n5\n6\n", "and so is the file");
+});
+
+test("staged lines apart from unstaged ones in the same file are stashed on their own", async () => {
+  const lines = Array.from({ length: 30 }, (_, i) => `${i + 1}`);
+  const text = (over: Record<number, string>) => lines.map((l, i) => over[i + 1] ?? l).join("\n") + "\n";
+  write("one.txt", text({}));
+  git("add", "one.txt");
+  git("commit", "-qm", "lines");
+  write("one.txt", text({ 2: "STAGED" }));
+  git("add", "one.txt");
+  write("one.txt", text({ 2: "STAGED", 28: "UNSTAGED" }));
+  const r = await ctx.stashes.save({ stagedOnly: true, message: "part" });
+  assert.equal(r.created, true, r.stderr);
+  assert.equal(read("one.txt"), text({ 28: "UNSTAGED" }));
+  assert.equal(stashCount(), 1);
+});
+
 test("staged-only with nothing staged does not claim a stash", async () => {
   write("one.txt", "a2\n"); // unstaged only
 

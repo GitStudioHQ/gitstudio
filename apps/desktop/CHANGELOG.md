@@ -9,6 +9,20 @@ The VS Code / Cursor extension has its own changelog at
 separately — desktop releases are tagged `app-v*`, extension releases `ext-v*` —
 but they share the same engine, so most Git behaviour lands in both at once.
 
+## [Unreleased]
+
+### Changed
+- **The Commit Graph labels every commit it shows, whatever "Show branches" is
+  set to** (#187). Under Current branch, Current + upstream, Local only or
+  branches ticked by hand, a shown commit now has the same branch labels as
+  under All, so you can see where main or origin/develop points without
+  leaving your branch's history. The commits shown are the same as before.
+
+### Fixed
+- Stashing only the staged changes, when they sit right next to unstaged ones in
+  the same file, no longer reports a git error while leaving a stash behind.
+  Git can't separate those lines, so GitStudio says so and changes nothing.
+
 ## [2.13.0] - 2026-12-16
 
 ### Added

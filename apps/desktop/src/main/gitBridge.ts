@@ -119,7 +119,6 @@ import type {
 } from "../shared/ipc";
 import type { WireRef } from "@gitstudio/host-bridge/graphProtocol";
 import {
-  chipRefsUnderFilter,
   filterWalk,
   type FilterWalk,
   normalizeRefFilter,
@@ -581,11 +580,10 @@ export class GitBridge {
     const allRows = buildWireRows({
       rows: layout.rows,
       records: g.records,
-      // Branch chips follow the filter: a branch the graph is not walked from
-      // draws no chip — the current one included, unless it is ticked. A tag
-      // on a drawn commit always does (#159). commit:details keeps reading
-      // the full map — it describes the commit.
-      refsBySha: chipRefsUnderFilter(g.refsBySha, g.walk.refs),
+      // Every ref on a drawn commit, whatever the filter: it picks which
+      // HISTORY is drawn, and where a branch (#187) or a tag (#159) points is
+      // a fact about the commit, as under All.
+      refsBySha: g.refsBySha,
     });
 
     return {

@@ -128,7 +128,7 @@ test("the graph host walks what the filter MEANS for this load — HEAD only whe
   const page = text.slice(text.indexOf("private async readPage("), text.indexOf("private async setRefFilter("));
   assert.match(page, /refs: this\.walk\.refs \?\? undefined,\s*head: this\.walk\.head,/, "every page walks the resolved refs, HEAD as the walk says");
   const rows = text.slice(text.indexOf("private buildRows("), text.indexOf("// ── Commit interactions"));
-  assert.match(rows, /chipRefsUnderFilter\(this\.refsBySha, this\.walk\.refs\)/, "chips follow the walk, not the stored symbols");
+  assert.match(rows, /refsBySha: this\.refsBySha,/, "a drawn commit keeps every label, whatever the filter (#187)");
   assert.doesNotMatch(text, /walkReaches\(sha, filter\)|refs: this\.refFilter \?\? undefined/, "nothing reads the stored filter as if it were refs");
   // A detached HEAD still has a commit: the header's "you are here".
   const refs = text.slice(text.indexOf("private async loadRefs("), text.indexOf("private buildRows("));

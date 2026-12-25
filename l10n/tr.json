@@ -3004,6 +3004,7 @@
  "Nothing was named to edit.": "Düzenlemek için bir şey adlandırılmadı.",
  "Nothing was named to open.": "Açmak için bir şey adlandırılmadı.",
  "Nothing was pruned": "Hiçbir şey budanmadı",
+ "Nothing was stashed — in at least one file, staged lines are right next to unstaged ones, and git can't separate them. Stage or unstage those lines together, then stash again.": "Hiçbir şey stash'lenmedi — en az bir dosyada hazırlanmış satırlar hazırlanmamış satırların hemen yanında ve git bunları ayıramıyor. Bu satırları birlikte hazırlayın veya birlikte hazırlıktan çıkarın, sonra yeniden stash'leyin.",
  "Nothing was stashed — the files you selected are new ones git isn't tracking yet. Stash again with \"Include untracked files\" to put those away too.": "Hiçbir şey zulalanmadı — seçtiğiniz dosyalar git'in henüz izlemediği yeni dosyalar. Onları da kaldırmak için \"İzlenmeyen dosyaları dahil et\" ile yeniden zulalayın.",
  "Nothing was stashed — the only changes are new files git isn't tracking yet. Stash again with \"Include untracked files\" to put those away too.": "Hiçbir şey zulalanmadı — tek değişiklikler git'in henüz izlemediği yeni dosyalar. Onları da kaldırmak için \"İzlenmeyen dosyaları dahil et\" ile yeniden zulalayın.",
  "Nothing was written to {0}.": "{0}'a hiçbir şey yazılmadı.",

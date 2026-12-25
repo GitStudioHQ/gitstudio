@@ -1563,6 +1563,7 @@
  "Nothing to undo": "Nothing to undo",
  "Nothing to undo for \"{0}\" — {1}": "Nothing to undo for \"{0}\" — {1}",
  "Nothing was pruned": "Nothing was pruned",
+ "Nothing was stashed — in at least one file, staged lines are right next to unstaged ones, and git can't separate them. Stage or unstage those lines together, then stash again.": "Nothing was stashed — in at least one file, staged lines are right next to unstaged ones, and git can't separate them. Stage or unstage those lines together, then stash again.",
  "Nothing was stashed — the files you selected are new ones git isn't tracking yet. Stash again with \"Include untracked files\" to put those away too.": "Nothing was stashed — the files you selected are new ones git isn't tracking yet. Stash again with \"Include untracked files\" to put those away too.",
  "Nothing was stashed — the only changes are new files git isn't tracking yet. Stash again with \"Include untracked files\" to put those away too.": "Nothing was stashed — the only changes are new files git isn't tracking yet. Stash again with \"Include untracked files\" to put those away too.",
  "Nothing was written. {0} changed outside the merge editor: reload the merge, or keep that edit, first.": "Nothing was written. {0} changed outside the merge editor: reload the merge, or keep that edit, first.",

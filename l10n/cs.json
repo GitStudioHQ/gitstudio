@@ -3004,6 +3004,7 @@
  "Nothing was named to edit.": "Nebylo určeno nic k úpravě.",
  "Nothing was named to open.": "Nebylo určeno nic k otevření.",
  "Nothing was pruned": "Nic nebylo odstraněno (prune)",
+ "Nothing was stashed — in at least one file, staged lines are right next to unstaged ones, and git can't separate them. Stage or unstage those lines together, then stash again.": "Nic nebylo odloženo — alespoň v jednom souboru jsou připravené řádky hned vedle nepřipravených a Git je nedokáže oddělit. Připravte tyto řádky společně, nebo je společně odeberte z přípravy, a pak odložte znovu.",
  "Nothing was stashed — the files you selected are new ones git isn't tracking yet. Stash again with \"Include untracked files\" to put those away too.": "Nic nebylo uloženo do stashe — vybrané soubory jsou nové a git je ještě nesleduje. Uložte do stashe znovu s „Zahrnout nesledované soubory“, abyste odložili i je.",
  "Nothing was stashed — the only changes are new files git isn't tracking yet. Stash again with \"Include untracked files\" to put those away too.": "Nic nebylo uloženo do stashe — jedinými změnami jsou nové soubory, které git ještě nesleduje. Uložte do stashe znovu s „Zahrnout nesledované soubory“, abyste odložili i je.",
  "Nothing was written to {0}.": "Do {0} nebylo nic zapsáno.",
