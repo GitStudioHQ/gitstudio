@@ -7,6 +7,7 @@
 // shared by both hosts).
 
 import { readFile, readdir, writeFile, lstat, readlink } from "node:fs/promises";
+import { isDeepStrictEqual } from "node:util";
 import { existsSync } from "node:fs";
 import { continueRebase, skipRebase } from "@gitstudio/git-service/RebaseRunner";
 import type { RebaseOutcome } from "@gitstudio/git-service/RebaseRunner";
@@ -68,6 +69,7 @@ import type {
 } from "@gitstudio/git-service/index";
 import type {
   BranchInfo,
+  BranchLease,
   BranchResetPlan,
   BranchResetRequest,
   BranchResetResult,
@@ -223,6 +225,12 @@ function unsafeRefResult(): CommitActionResult {
 export function isFullRef(v: unknown, namespaces: readonly string[]): v is string {
   if (typeof v !== "string" || v.includes("\0")) return false;
   return namespaces.some((ns) => v.startsWith(`refs/${ns}/`) && v.length > `refs/${ns}/`.length);
+}
+
+function pushNotRewrittenMessage(): string {
+  return l10n.t(
+    "The remote branch has commits that are not yours to replace. Pull them in (merge or rebase) and push again — a force push would delete them.",
+  );
 }
 
 /** The name `git branch` takes for the local branch `fullName` (the part
@@ -2481,9 +2489,7 @@ export class GitBridge {
           ok: false,
           changed: false,
           expected: true,
-          message: l10n.t(
-            "The remote branch has commits that are not yours to replace. Pull them in (merge or rebase) and push again — a force push would delete them.",
-          ),
+          message: pushNotRewrittenMessage(),
         };
       }
       const pushed = await ctx.sync.push({ setUpstream: opts?.setUpstream, force: opts?.force });
@@ -2689,12 +2695,53 @@ export class GitBridge {
     );
   }
 
-  async branchPush(fullName: string): Promise<CommitActionResult> {
+  async planLease(fullName: string, ctx = this.ctx()): Promise<BranchLease | null> {
+    if (!ctx || !localBranchOf(fullName)) return null;
+    const info = await ctx.process.run([
+      "for-each-ref",
+      "--format=%(refname) %(objectname) %(upstream) %(upstream:remotename) %(upstream:remoteref)",
+      fullName,
+    ]);
+    const [ref, local, upstreamRef, remote, destination] = info.stdout.trim().split(" ");
+    if (info.code || ref !== fullName || !upstreamRef?.startsWith("refs/remotes/") ||
+        !remote || remote === "." || !destination?.startsWith("refs/heads/")) return null;
+    const tip = await ctx.process.run(["rev-parse", "--verify", upstreamRef]);
+    if (tip.code) return null;
+    const expected = tip.stdout.trim();
+    const counts = await ctx.process.run(["rev-list", "--left-right", "--count", `${local}...${expected}`, "--"]);
+    const [ahead, behind] = counts.stdout.trim().split(/\s+/).map(Number);
+    if (counts.code || !(ahead > 0 && behind > 0)) return null;
+    // Detect a remote redirected during confirmation. Git resolves the URLs at push time.
+    const urls = await ctx.process.run(["remote", "get-url", "--push", "--all", "--", remote]);
+    const pushUrls = urls.stdout.replace(/\r?\n$/, "").split(/\r?\n/);
+    if (urls.code || pushUrls.some((url) => !url)) return null;
+    return { root: ctx.root, fullName, upstreamRef, remote, pushUrls, destination, local, expected, behind };
+  }
+
+  async branchPush(fullName: string, lease?: BranchLease): Promise<CommitActionResult> {
     // By FULL name: SyncOps qualifies the name it is handed as refs/heads/<name>,
     // and the short "heads/release" became refs/heads/heads/release — nothing.
     const name = localBranchOf(fullName);
     if (!name) return notABranch("push");
     return this.staged(async (ctx) => {
+      if (lease !== undefined) {
+        // A fetch during confirmation must never widen the approved lease.
+        const plan = await this.planLease(fullName, ctx);
+        if (!plan || !isDeepStrictEqual(plan, lease)) {
+          return { ok: false, expected: true, message: l10n.t("Branch or upstream changed. Review the branch again before pushing.") };
+        }
+        if (!(await ctx.sync.rewroteUpstream(undefined, plan))) {
+          return { ok: false, expected: true, message: pushNotRewrittenMessage() };
+        }
+        const pushed = await ctx.sync.push({
+          remote: plan.remote, branch: name, force: true, lease: plan.expected,
+        });
+        if (pushed.unseen) return { ok: false, expected: true, message: pushUnseenMessage() };
+        if (!pushed.ok && /\[rejected\].*\(stale info\)/.test(pushed.stderr)) {
+          return { ok: false, expected: true, message: l10n.t("The remote branch changed. Fetch and review it again.") };
+        }
+        return pushed;
+      }
       // The upstream by its FULL name, as branchPullFf reads it: the short one
       // is "remotes/origin/x" beside a local branch called "origin/x".
       const up = await ctx.process.run(["for-each-ref", "--format=%(upstream)", fullName]);
@@ -3359,7 +3406,7 @@ export class GitBridge {
           /is now empty|nothing to commit|no changes .* patch already applied/i.test(both);
         return {
           ok: false,
-          changed: false,
+          changed: r.changed ?? false,
           // BOTH streams, stdout first. git splits one explanation across them
           // — `am --continue` puts "error: Failed to merge in the changes." on
           // stderr and the file it stopped on, plus what to do next, on stdout

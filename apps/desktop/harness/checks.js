@@ -17259,6 +17259,36 @@
       c.eq(rn?.payload?.to, "fixed-f", "…to the name given");
       c.match(text("#toast-stack") || "", /Renamed -f to fixed-f/, "and the rename is reported");
     },
+    "branch-lease-confirmation": async (f) => {
+      const c = check(f);
+      await settle(1500);
+      const open = async () => {
+        $('[aria-label="More actions for feat/line-staging"]')?.click();
+        await settle(350);
+      };
+      const action = () => $$(".dropdown-item").find((el) => /^Force push with lease/.test(text(el)));
+      const pushes = () => window.__GS_INVOKED.filter((r) => r.channel === "branch:push");
+      await open();
+      action()?.click();
+      await settle(350);
+      c.match(text(".modal-card") || "", /gitstudio.*origin\/published.*bbbbbbbbbb.*aaaaaaaaaa/s, "review the actual destination and tips");
+      $$(".modal-actions button").find((b) => text(b) === "Cancel")?.click();
+      await settle(500);
+      c.eq(pushes().length, 0, "cancel sends nothing");
+      await open();
+      action()?.click();
+      await settle(350);
+      $(".modal-ok")?.click();
+      await settle(500);
+      c.eq(pushes().at(-1)?.payload.lease?.expected, "b".repeat(40), "the reviewed lease reaches git");
+      c.match(text("#toast-stack") || "", /Fetch and review it again/, "the rejection is visible");
+      await open();
+      $$(".dropdown-item").find((el) => /^Fetch/.test(text(el)))?.click();
+      await settle(700);
+      c.ok(!$(".dropdown"), "fetch closes the stale menu");
+      await open();
+      c.ok(!!$(".dropdown") && !action(), "the lease action disappears after divergence ends");
+    },
     /**
      * The branch row's own actions reach the main process by FULL name
      * (issue #30's follow-up): %(refname:short) is "heads/x" beside a tag
@@ -18697,6 +18727,7 @@
       await settle(200);
       c.ok(!!subm(), "Right opens the branch's actions");
       c.eq(subm()?.getAttribute("aria-label"), "Actions for feat/line-staging", "named for the branch");
+      c.match(text(subm()) || "", /Force push with lease/, "the switcher offers the lease action");
       c.eq(label(active()), "Checkout feat/line-staging", "with Checkout first, and the keyboard on it");
       const row = $$(".dropdown:not(.dropdown-submenu) .dropdown-item").find((r) => label(r) === "feat/line-staging");
       c.eq(row?.getAttribute("aria-expanded"), "true", "the branch says its menu is open");
