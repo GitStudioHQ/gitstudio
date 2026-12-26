@@ -33,6 +33,7 @@ import {
   commonDir,
   copyText,
   openMenu,
+  wireResizerKeys,
 } from "../ui";
 import { detailPage, disposeOnDetach, type SectionTarget } from "./common";
 import { confirmDialog, promptInline } from "../dialogs";
@@ -122,6 +123,8 @@ export async function renderCommit(
   target: SectionTarget | undefined,
   /** The app's action handler — toasts the outcome and refreshes what changed. */
   run: (req: CommitActionRequest) => Promise<void>,
+  listWidth: number,
+  saveWidth: (width: number) => void,
 ): Promise<void> {
   const sha = target?.sha ?? "";
   const short = sha.slice(0, 7);
@@ -151,7 +154,7 @@ export async function renderCommit(
   } catch (e) {
     main.replaceChildren(
       errorState(l10n.t("Couldn't read this commit"), cleanErr(e) || l10n.t("git failed."), () =>
-        void renderCommit(wrap, nav, target, run),
+        void renderCommit(wrap, nav, target, run, listWidth, saveWidth),
       ),
     );
     return;
@@ -325,7 +328,9 @@ export async function renderCommit(
     const filterHead = el("div", "cmt-filterhead");
     filterHead.append(filter, count);
     listCol.append(statBar, filterHead, list);
-    split.append(listCol, pane);
+    const divider = el("div", "cmp-vsplit cmt-vsplit");
+    divider.append(el("div", "cmp-vsplit-grip"));
+    split.append(listCol, divider, pane);
     main.appendChild(split);
 
     const diff = new DiffPanel(pane);
@@ -339,7 +344,11 @@ export async function renderCommit(
     // nodes — which go away when the host's children are replaced whether
     // anything was disposed or not. Counting them reports success on the
     // broken build, which is worse than not checking at all.
-    disposeOnDetach(view, () => diff.dispose());
+    const stopResizing = resizeFileList(split, divider, listCol, diff, listWidth, saveWidth);
+    disposeOnDetach(view, () => {
+      stopResizing();
+      diff.dispose();
+    });
     diff.showEmpty(l10n.t("Select a file to see what changed."));
     // The parent this commit is diffed against. A root commit has none, and
     // git's empty-tree hash is the standard stand-in.
@@ -576,5 +585,75 @@ export async function renderCommit(
       return;
     }
     await run({ action, sha: d!.sha, name });
+  };
+}
+
+/** Keep the preferred width across window resizes, even when the diff needs the space. */
+function resizeFileList(
+  split: HTMLElement,
+  divider: HTMLElement,
+  list: HTMLElement,
+  diff: DiffPanel,
+  preferred: number,
+  save: (width: number) => void,
+): () => void {
+  const min = 180;
+  const limit = 580;
+  const max = () => Math.max(min, Math.min(limit, Math.round(split.clientWidth / 2)));
+  const width = () => list.offsetWidth || Math.min(max(), Math.max(min, preferred));
+  // CSS constrains the rendered size immediately, without overwriting the
+  // user's choice or waiting for a ResizeObserver callback to restore it.
+  list.style.maxWidth = `max(${min}px, 50%)`;
+  list.style.flexBasis = `${Math.max(min, Math.min(limit, preferred))}px`;
+  const sync = (): void => {
+    divider.setAttribute("aria-valuemax", String(max()));
+    divider.setAttribute("aria-valuenow", String(width()));
+  };
+  const set = (value: number): void => {
+    preferred = Math.max(min, Math.min(max(), value));
+    list.style.flexBasis = `${preferred}px`;
+    sync();
+    diff.layout();
+  };
+  wireResizerKeys(divider, {
+    orientation: "vertical",
+    label: l10n.t("Resize file list"),
+    min,
+    max,
+    get: width,
+    set,
+    onCommit: () => save(preferred),
+  });
+  const observer = new ResizeObserver(sync);
+  observer.observe(split);
+
+  let drag: AbortController | undefined;
+  const finish = (): void => {
+    if (!drag) return;
+    drag.abort();
+    drag = undefined;
+    document.body.classList.remove("resizing-h");
+    save(preferred);
+  };
+  divider.addEventListener("pointerdown", (e) => {
+    if (e.button !== 0 || drag) return;
+    e.preventDefault();
+    const start = width();
+    drag = new AbortController();
+    const { signal } = drag;
+    document.body.classList.add("resizing-h");
+    window.addEventListener("pointermove", (ev) => {
+      if (ev.pointerId === e.pointerId) set(start + ev.clientX - e.clientX);
+    }, { signal });
+    const end = (ev: PointerEvent): void => {
+      if (ev.pointerId === e.pointerId) finish();
+    };
+    window.addEventListener("pointerup", end, { signal });
+    window.addEventListener("pointercancel", end, { signal });
+    window.addEventListener("blur", finish, { signal });
+  });
+  return () => {
+    observer.disconnect();
+    finish();
   };
 }

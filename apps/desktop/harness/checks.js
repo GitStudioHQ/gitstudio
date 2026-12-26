@@ -7856,6 +7856,61 @@
       }
     },
 
+    "resize-commit-file-list": async (f) => {
+      const c = check(f);
+      noAnimation();
+      await settle(800);
+      const divider = $('.cmt-split [role="separator"]');
+      const list = $(".cmt-listcol");
+      const diff = $(".cmt-diff");
+      const split = $(".cmt-split");
+      c.ok(divider && list && diff && split, "the file list and diff have a divider");
+      if (!divider || !list || !diff || !split) return;
+      const width = () => list.offsetWidth;
+      const prefs = () => JSON.parse(localStorage.getItem("gitstudio.ui.prefs") || "{}");
+      const press = (key) => divider.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }));
+      const path = $(".cmt-file.is-current .cmt-file-path");
+      path.textContent = "apps/desktop/src/renderer/views/commit.ts";
+      c.ok(path.scrollWidth > path.clientWidth, "a long filename starts truncated");
+      const start = width();
+      const diffStart = diff.offsetWidth;
+      const before = prefs().compareFileListW;
+      const x = divider.getBoundingClientRect().left + 2;
+      divider.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, clientX: x }));
+      window.dispatchEvent(new PointerEvent("pointermove", { clientX: x + 90 }));
+      window.dispatchEvent(new PointerEvent("pointerup", { clientX: x + 90 }));
+      c.eq(width(), start + 90, "the file column follows the drag");
+      c.eq(diff.offsetWidth, diffStart - 90, "the diff gives up exactly that space");
+      c.eq(prefs().commitFileListW, width(), "drag saves the width");
+      c.eq(prefs().compareFileListW, before, "Compare keeps its own width");
+      c.eq(divider.getAttribute("aria-label"), "Resize file list", "the separator is named");
+      divider.focus();
+      press("ArrowLeft");
+      c.eq(width(), start + 74, "Left shrinks the list without navigating back");
+      press("ArrowRight");
+      c.eq(width(), start + 90, "Right grows it again");
+      press("Home");
+      c.eq(width(), 180, "minimum width");
+      press("End");
+      const wide = width();
+      c.ok(wide <= 580 && wide > start, "maximum width");
+      c.eq(path.scrollWidth, path.clientWidth, "the complete filename is visible");
+      split.style.width = "500px";
+      await settle(300);
+      c.eq(width(), 250, "a narrower window still leaves room for the diff");
+      c.eq(divider.getAttribute("aria-valuenow"), "250", "the announced width tracks the layout");
+      split.style.width = "";
+      await settle(300);
+      c.eq(width(), wide, "the preferred width returns");
+      c.eq(prefs().commitFileListW, wide, "keyboard resizing saves the preferred width");
+      c.ok(path && path === $(".cmt-file.is-current .cmt-file-path"), "the same file stays open");
+      divider.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, clientX: x }));
+      window.dispatchEvent(new PointerEvent("pointercancel"));
+      window.dispatchEvent(new PointerEvent("pointermove", { clientX: x - 70 }));
+      c.eq(width(), wide, "a cancelled drag stops following the pointer");
+      c.ok(!document.body.classList.contains("resizing-h"), "drag releases the cursor");
+    },
+
     /**
      * The commit page answers the question the graph could not: what changed.
      *
