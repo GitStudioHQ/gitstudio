@@ -80,7 +80,7 @@ import type { DiffWhitespace } from "./diffDefaults";
 import { waitForGit } from "./noGit";
 import { editorsCard } from "./views/editorsCard";
 import { aiChip, openAssistantTab, registerAssistantTab, streamInto, aiEnabled } from "./aiAssist";
-import { toast, clearToasts, confirmDialog, promptInline, promptChoice, promptMessage, openModal, type ToastAction } from "./dialogs";
+import { toast, clearToasts, confirmDialog, promptUpstream, promptInline, promptChoice, promptMessage, openModal, type ToastAction } from "./dialogs";
 import { refLabel, revealCandidate, storedFilterOf, withRef } from "@gitstudio/host-bridge/graphRefFilter";
 import { worktreeRemovalQuestion, worktreeRemovalRefusal } from "@gitstudio/host-bridge/worktreeRemoval";
 import { checkedOutElsewhereMessage } from "@gitstudio/host-bridge/branchElsewhere";
@@ -3976,7 +3976,7 @@ class App {
         ),
       );
     } else if (!b.upstream) {
-      pills.push(pill(l10n.t("unpublished"), "unpublished", l10n.t("This branch has never been pushed")));
+      pills.push(pill(l10n.t("unpublished"), "unpublished", l10n.t("No upstream")));
     }
 
     const chips: HTMLElement[] = [];
@@ -4346,9 +4346,18 @@ class App {
       icon: "cloud",
       onClick: () => {
         void (async (): Promise<void> => {
-          const up = await promptInline(l10n.t("Set upstream"), "origin/" + bn, b.upstream ?? "", l10n.t("Set upstream"));
-          if (up && up.trim())
-            await run(l10n.t("set upstream"), host.invoke("branch:setUpstream", { fullName: b.fullName, upstream: up.trim() }));
+          const sameRepo = whileSameRepo();
+          // Config can track a branch outside the fetch refspec, with no ref to preselect.
+          const hasTracking = await host.invoke("branch:hasUpstream", { fullName: b.fullName });
+          if (!sameRepo()) return;
+          const remotes = this.refs.filter((r) => r.type === "remote");
+          const up = await promptUpstream(bn, b.upstreamRef ?? b.upstream, hasTracking, remotes, sameRepo);
+          if (!sameRepo()) return;
+          if (up === null && hasTracking) {
+            await run(l10n.t("Remove tracking"), host.invoke("branch:unsetUpstream", { fullName: b.fullName }));
+          } else if (up) {
+            await run(l10n.t("set upstream"), host.invoke("branch:setUpstream", { fullName: b.fullName, upstream: up }));
+          }
         })();
       },
     });
@@ -9428,6 +9437,7 @@ class App {
           name,
           kind: kind === "remoteHead" ? "remote" : kind === "tag" ? "tag" : "head",
           current: kind === "currentHead",
+          remoteHead: this.refs.find((r) => r.fullName === fullName)?.remoteHead,
           fullName,
         }),
       // The chip menu's "Merge <ref> into <current>" (issue #141).
@@ -10553,6 +10563,7 @@ class App {
         name: r.name,
         kind: r.type === "remote" ? "remote" : r.type === "tag" ? "tag" : "head",
         current: r.isCurrent,
+        remoteHead: r.remoteHead,
         // The checkout is planned from this, never from the short name.
         fullName: r.fullName,
       }));

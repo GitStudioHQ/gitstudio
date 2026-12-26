@@ -1,3 +1,4 @@
+import { remoteBranchOf } from "./BranchOps";
 import type { GitProcess, GitRunOptions } from "./GitProcess";
 
 /** A configured remote with its fetch + push URLs. */
@@ -45,6 +46,12 @@ export class RemoteOps {
       return [];
     }
     return parseRemoteVerbose(r.stdout);
+  }
+
+  /** Resolve a batch of refs against one snapshot of configured remote names. */
+  async branchResolver() {
+    const names = new Set(await this.names());
+    return (fullName: string) => remoteBranchOf(fullName, names);
   }
 
   /** `git remote add <name> <url>`. */

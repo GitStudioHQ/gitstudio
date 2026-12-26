@@ -469,3 +469,23 @@ test("Pull is called Pull", { skip }, async () => {
   const labels = await page.eval<string[]>(`Array.prototype.map.call(document.querySelectorAll(".bm-list .bm-action"), function (b) { return b.textContent.trim(); })`);
   assert.deepEqual(labels, ["Fetch", "Pull", "Push…", "New Branch…", "Checkout Tag or Revision…"]);
 });
+
+test("upstream dialog keeps Remove tracking available when the filter matches nothing", { skip }, async () => {
+  await page.reload();
+  await page.send({
+    type: "dialog",
+    dialogId: "tracking",
+    spec: {
+      kind: "pick", title: "Set upstream for topic", filter: true,
+      choices: ["fork", "origin"].map((group) => ({ group, label: group + "/main", id: "refs/remotes/" + group + "/main" })),
+      initialId: "refs/remotes/origin/main",
+      footerAction: { id: "unset", label: "Remove tracking" },
+    },
+  });
+  await page.page.waitFor('!!document.querySelector(".rp-row.sel")');
+  assert.equal(await page.eval('document.querySelector(".rp-row.sel .rp-choice-label").textContent'), "origin/main");
+  await page.type("missing");
+  assert.equal(await page.eval('document.querySelectorAll(".rp-choice").length'), 0);
+  await page.eval('document.querySelector(".rp-foot button").click()');
+  assert.equal(await page.eval('window.__posted.find(m => m.dialogId === "tracking").dialogValue'), "unset");
+});

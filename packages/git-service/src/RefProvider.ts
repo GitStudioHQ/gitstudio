@@ -1,4 +1,5 @@
 import type { GitRef, GitRefType, RepoHead } from "@gitstudio/host-bridge/git";
+import type { GitContext } from "./GitContext";
 import type { GitProcess } from "./GitProcess";
 
 const FIELD_SEP = "\x1f";
@@ -79,6 +80,16 @@ export function headBranchName(head: RepoHead): string | undefined {
   if (head.detached) return undefined;
   if (head.fullName?.startsWith("refs/heads/")) return head.fullName.slice("refs/heads/".length) || head.branch;
   return head.branch;
+}
+
+/** Resolve non-symbolic HEAD candidates before the graph drops remote metadata.
+ * Normal symbolic pointers are already excluded by wireRefs and refEntries. */
+export async function listGraphRefs(ctx: Pick<GitContext, "refs" | "remotes">): Promise<GitRef[]> {
+  const refs = await ctx.refs.listRefs();
+  const candidate = (r: GitRef) => r.type === "remote" && !r.symref && r.fullName.endsWith("/HEAD");
+  if (!refs.some(candidate)) return refs;
+  const resolveRemote = await ctx.remotes.branchResolver();
+  return refs.filter((r) => !candidate(r) || resolveRemote(r.fullName)?.branch !== "HEAD");
 }
 
 /** Lists branches, remote branches, tags, and stashes; reads HEAD. */

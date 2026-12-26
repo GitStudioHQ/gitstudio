@@ -110,6 +110,31 @@ test("rebase by full name lands on the BRANCH, not the tag", async () => {
   assert.equal(git("rev-parse", "HEAD~1"), releaseTip);
 });
 
+test("tracking outside the fetch refspec remains removable without a picker selection", async () => {
+  const fullName = "refs/heads/topic";
+  git("config", "remote.origin.fetch", "+refs/heads/main:refs/remotes/origin/main");
+  git("branch", "topic");
+  git("push", "-q", "-u", "origin", "topic");
+  assert.equal(git("for-each-ref", "--format=%(upstream:short)", fullName), "");
+  assert.equal(await bridge.branchHasUpstream({ fullName }), true);
+  assert.equal((await bridge.branchUnsetUpstream({ fullName })).ok, true);
+  assert.equal(await bridge.branchHasUpstream({ fullName }), false);
+});
+
+test("remove tracking preserves both tips and refuses a tag with the same name", async () => {
+  const fullName = "refs/heads/release";
+  const upstream = "refs/remotes/origin/release";
+  const tips = () => [git("rev-parse", fullName), git("rev-parse", upstream)];
+  const before = tips();
+  assert.equal((await bridge.branchSetUpstream({ fullName, upstream })).ok, true);
+  assert.equal((await bridge.branchUnsetUpstream({ fullName: "refs/tags/release" })).ok, false);
+  const tracked = () => git("for-each-ref", "--format=%(upstream)", fullName);
+  assert.equal(tracked(), upstream);
+  assert.equal((await bridge.branchUnsetUpstream({ fullName })).ok, true);
+  assert.equal(tracked(), "");
+  assert.deepEqual(tips(), before);
+});
+
 test("rename and set-upstream by full name act on the branch; undo renames it back by the new full name", async () => {
   const up = await bridge.branchSetUpstream({ fullName: "refs/heads/release", upstream: "origin/release" });
   assert.equal(up.ok, true, up.message);

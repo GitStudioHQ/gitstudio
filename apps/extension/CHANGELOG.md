@@ -7,6 +7,11 @@ All notable changes to **GitStudio** are documented here. This project adheres t
 ## [1.28.0] - 2026-12-16
 
 ### Added
+- Search remote branches grouped by remote when setting an upstream. **Remove tracking** clears the local branch’s upstream and keeps both branches and their commits.
+
+## [1.28.0] - 2026-12-16
+
+### Added
 - **Merge a branch into any branch, not only the one you are on.** "Merge
   'feature' into…" — in the Changes view's branch menu, beside "Merge … into
   <current>", on every branch (the current one too), remote branch and tag; on

@@ -24,6 +24,7 @@ import { computeHunks, applySelectedChanges } from "@gitstudio/engine/staging/ap
 import { selectionTakes, type LineRange } from "@gitstudio/engine/staging/applyLineChanges";
 import { computeChangeBlocks } from "@gitstudio/engine/staging/blockStaging";
 import { toOriginalSelection } from "@gitstudio/engine/staging/selectionStaging";
+import { listGraphRefs } from "@gitstudio/git-service/RefProvider";
 import { buildWireRows, wireRefs } from "@gitstudio/host-bridge/graphWire";
 import { combinedChanges } from "@gitstudio/git-service/combinedChanges";
 import { commitBlockerMessage } from "@gitstudio/git-service/StagingProvider";
@@ -40,7 +41,7 @@ import {
 } from "@gitstudio/git-service/mergeInto";
 import { branchNameOf, remoteBranchOf } from "@gitstudio/git-service/BranchOps";
 import { headBranchName } from "@gitstudio/git-service/RefProvider";
-import { fetchPrBranch, isSafeBranchName, isSafeRemoteName } from "@gitstudio/git-service/prBranch";
+import { fetchConfiguredBranch, isSafeBranchName } from "@gitstudio/git-service/prBranch";
 import { listUnstagedHunks, stageHunks } from "@gitstudio/git-service/hunkStaging";
 import { setBlockStaged } from "@gitstudio/git-service/blockStaging";
 import { unresolvedConflictsMessage } from "@gitstudio/git-service/ConflictProvider";
@@ -672,7 +673,7 @@ export class GitBridge {
     g.currentHeadSha = "";
     let refs: GitRef[] = [];
     try {
-      refs = await ctx.refs.listRefs();
+      refs = await listGraphRefs(ctx);
     } catch {
       refs = [];
     }
@@ -730,26 +731,32 @@ export class GitBridge {
       return [];
     }
     try {
-      const refs = await ctx.refs.listRefs();
+      const [refs, resolveRemote] = await Promise.all([ctx.refs.listRefs(), ctx.remotes.branchResolver()]);
       // Copy the whole shape through. This mapper used to drop date, subject,
       // objectType and symref on the floor — every one of them already parsed
       // one layer down — which is why a remote branch or a tag reached the UI
       // as a name and a sha with nothing to sort by, nothing to read, and no
       // way to tell an annotated tag from a lightweight one.
-      return refs.map((r) => ({
-        type: r.type,
-        name: r.name,
-        fullName: r.fullName,
-        sha: r.sha,
-        isCurrent: r.isCurrent,
-        upstream: r.upstream,
-        ...(r.gone ? { gone: true } : {}),
-        ...(r.date ? { date: r.date } : {}),
-        ...(r.subject ? { subject: r.subject } : {}),
-        ...(r.objectType ? { objectType: r.objectType } : {}),
-        ...(r.symref ? { symref: r.symref } : {}),
-        ...(r.who ? { who: r.who } : {}),
-      }));
+      return refs.map((r) => {
+        const owner = r.type === "remote" ? resolveRemote(r.fullName) : undefined;
+        return {
+          type: r.type,
+          name: r.name,
+          fullName: r.fullName,
+          sha: r.sha,
+          isCurrent: r.isCurrent,
+          upstream: r.upstream,
+          ...(r.gone ? { gone: true } : {}),
+          ...(r.date ? { date: r.date } : {}),
+          ...(r.subject ? { subject: r.subject } : {}),
+          ...(r.objectType ? { objectType: r.objectType } : {}),
+          ...(r.symref ? { symref: r.symref } : {}),
+          ...(owner ? { remoteName: owner.remote } : {}),
+          ...(r.type === "remote" && !r.symref && r.fullName.endsWith("/HEAD")
+            ? { remoteHead: owner?.branch === "HEAD" } : {}),
+          ...(r.who ? { who: r.who } : {}),
+        };
+      });
     } catch {
       return [];
     }
@@ -3601,6 +3608,18 @@ export class GitBridge {
     return this.staged((ctx) => ctx.branches.rename(from, req.to));
   }
 
+  async branchHasUpstream(req: { fullName: string }): Promise<boolean> {
+    const name = localBranchOf(req.fullName);
+    const ctx = this.ctx();
+    return !!(name && ctx && await ctx.branches.upstreamOf(name));
+  }
+
+  async branchUnsetUpstream(req: { fullName: string }): Promise<CommitActionResult> {
+    const name = localBranchOf(req.fullName);
+    if (!name) return notABranch("remove tracking from");
+    return this.staged((ctx) => ctx.branches.unsetUpstream(name));
+  }
+
   async branchSetUpstream(req: { fullName: string; upstream: string }): Promise<CommitActionResult> {
     const name = localBranchOf(req.fullName);
     if (!name) return notABranch("set the upstream of");
@@ -3615,7 +3634,7 @@ export class GitBridge {
       // setUpstream". git's own hint is the fix: fetch it first. So a name
       // that resolves to nothing here, but reads as <remote>/<branch> for a
       // remote this repository has, is fetched into its remote-tracking ref
-      // (fetchPrBranch: the one ref git's own fetch keeps for it) and then set
+      // (fetchConfiguredBranch: the one ref git's own fetch keeps for it) and then set
       // — and one the remote does not have either is said as that, expected.
       const known = await ctx.process.run(["rev-parse", "--verify", "--quiet", `${req.upstream}^{commit}`]);
       if (known.code !== 0) {
@@ -3638,9 +3657,9 @@ export class GitBridge {
     upstream: string,
   ): Promise<{ ok: false; changed: false; expected?: true; message: string } | undefined> {
     const spelled = upstream.startsWith("refs/remotes/") ? upstream.slice("refs/remotes/".length) : upstream;
-    const remotes = (await ctx.remotes.list()).map((r) => r.name).sort((a, b) => b.length - a.length);
-    const remote = remotes.find((r) => spelled.startsWith(`${r}/`) && spelled.length > r.length + 1);
-    if (!remote) {
+    const resolveRemote = await ctx.remotes.branchResolver();
+    const target = resolveRemote(`refs/remotes/${spelled}`);
+    if (!target) {
       return {
         ok: false,
         changed: false,
@@ -3651,16 +3670,13 @@ export class GitBridge {
         ),
       };
     }
-    const branch = spelled.slice(remote.length + 1);
-    // A remote name git takes but fetchPrBranch's stricter rule does not:
-    // nothing to guess about, so git answers as it did before.
-    if (!isSafeRemoteName(remote)) return undefined;
+    const { remote, branch } = target;
     // The branch half is TYPED, so a name git would never take is the user's
     // input, not our defect — said before anything runs.
     if (!isSafeBranchName(branch)) {
       return { ok: false, changed: false, expected: true, message: l10n.t("\"{0}\" isn't a branch name git takes.", branch) };
     }
-    const fetched = await fetchPrBranch(ctx.process, { remote, headRef: branch });
+    const fetched = await fetchConfiguredBranch(ctx.process, { remote, headRef: branch });
     if ("sha" in fetched) return undefined;
     if (fetched.gone) {
       return {

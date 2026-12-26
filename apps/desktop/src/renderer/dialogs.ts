@@ -5,6 +5,9 @@
 // for prompt(), unsupported) in an Electron renderer.
 
 import { registerLayer, isMenuOpen, holdBackground } from "./overlays";
+import type { RefInfo } from "../shared/ipc";
+import { isRemoteHead } from "./branchRequests";
+import { whileSameRepo } from "./repoEpoch";
 import { deepActiveElement } from "./focusReturn";
 import { mdEditor } from "./mdEditor";
 import { wireDraft } from "./draftStore";
@@ -808,4 +811,106 @@ export async function formWithRetry<V>(
     error = failure;
   }
   return undefined;
+}
+
+/** A full remote ref sets tracking, null removes it, undefined cancels. */
+export function promptUpstream(
+  branch: string,
+  current: string | undefined,
+  hasTracking: boolean,
+  refs: readonly Pick<RefInfo, "name" | "fullName" | "remoteName" | "symref" | "remoteHead">[],
+  holdWhile = whileSameRepo(),
+): Promise<string | null | undefined> {
+  const choices = refs.filter((ref) => !isRemoteHead(ref));
+  return new Promise((resolve) => {
+    modal((close) => {
+      const card = mk("div", "modal-card");
+      const title = mk("div", "modal-title");
+      title.textContent = l10n.t("Set upstream for {0}", branch);
+      const filter = document.createElement("input");
+      filter.className = "modal-input";
+      filter.type = "search";
+      filter.placeholder = l10n.t("Filter branches…") + "   origin/" + branch;
+      filter.setAttribute("aria-label", filter.placeholder);
+      const select = document.createElement("select");
+      select.className = "modal-input";
+      select.setAttribute("aria-label", l10n.t("remote branch"));
+      const actions = mk("div", "modal-actions");
+      actions.style.flexWrap = "wrap";
+      const remove = document.createElement("button");
+      remove.className = "mini-btn";
+      remove.textContent = l10n.t("Remove tracking");
+      remove.style.marginRight = "auto";
+      remove.disabled = !hasTracking;
+      remove.addEventListener("click", () => { resolve(null); close(); });
+      const cancel = mk("button", "mini-btn");
+      cancel.textContent = l10n.t("Cancel");
+      cancel.addEventListener("click", close);
+      const ok = document.createElement("button");
+      ok.className = "btn btn-primary modal-ok";
+      ok.textContent = l10n.t("Set upstream");
+      ok.addEventListener("click", () => {
+        if (!select.value) return;
+        resolve(select.value);
+        close();
+      });
+      const option = (label: string, value: string): HTMLOptionElement => {
+        const item = document.createElement("option");
+        item.textContent = label;
+        item.value = value;
+        return item;
+      };
+      const render = (): void => {
+        const typed = filter.value.trim().replace(/^refs\/remotes\//, "");
+        const query = typed.toLowerCase();
+        const fullName = "refs/remotes/" + typed;
+        const groups = new Map<string, HTMLOptGroupElement>();
+        let selected = "";
+        select.replaceChildren();
+        for (const ref of choices) {
+          const label = ref.fullName.slice("refs/remotes/".length);
+          if (!label.toLowerCase().includes(query)) continue;
+          const remote = ref.remoteName ?? l10n.t("Other remotes");
+          let group = groups.get(remote);
+          if (!group) {
+            group = document.createElement("optgroup");
+            group.label = remote;
+            groups.set(remote, group);
+            select.append(group);
+          }
+          group.append(option(label, ref.fullName));
+          if (query ? !selected || label === typed : current === ref.fullName || current === ref.name) {
+            selected = ref.fullName;
+          }
+        }
+        // The bridge fetches a missing branch by full ref. Keep hidden pointers
+        // out of this path too, and preserve the case of the typed branch.
+        const canFetch = /^[^/]+\/.+/.test(typed) && !typed.includes("//") &&
+          !refNameProblem(typed) && !isRemoteHead({ name: typed, fullName }) &&
+          !refs.some((ref) => ref.fullName === fullName);
+        if (canFetch) {
+          select.append(option(l10n.t("Fetch") + " · " + typed, fullName));
+          // A partial filter such as feature/x still selects origin/feature/x.
+          if (!selected || filter.value.trim().startsWith("refs/remotes/")) selected = fullName;
+        } else if (!groups.size) {
+          select.append(option(choices.length ? l10n.t("No branches match") : l10n.t("No remote branches"), ""));
+        } else if (!selected) {
+          select.prepend(option(current?.replace(/^refs\/remotes\//, "") || l10n.t("remote branch"), ""));
+        }
+        select.value = selected;
+        select.disabled = !groups.size && !canFetch;
+        ok.disabled = !selected;
+      };
+      filter.addEventListener("input", render);
+      filter.addEventListener("keydown", (event) => {
+        if (event.key === "ArrowDown") select.focus();
+        if (event.key === "Enter" && !event.isComposing) ok.click();
+      });
+      select.addEventListener("change", () => { ok.disabled = !select.value; });
+      render();
+      actions.append(remove, cancel, ok);
+      card.append(title, filter, select, actions);
+      return { card, label: title.textContent, focusEl: filter, hasUnsavedWork: holdWhile, onClose: () => resolve(undefined) };
+    });
+  });
 }

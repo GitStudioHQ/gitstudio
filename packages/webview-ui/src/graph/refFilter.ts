@@ -207,6 +207,12 @@ export function groupRefs(
   return out;
 }
 
+// Symbolic refs are filtered by wireRefs. A suffix alone says nothing
+// about local branches, tags or nested remote branches named feature/HEAD.
+function isRemotePointer(chip: { name: string; kind: WireRef["kind"] }): boolean {
+  return chip.kind === "remoteHead" && /^[^/]+\/HEAD$/.test(chip.name);
+}
+
 /**
  * The "Checkout <ref>" a chip's own menu offers — right-clicking a chip used
  * to open the row's commit menu, whose first items check out the refs on that
@@ -222,7 +228,7 @@ export function chipCheckout(chip: {
   kind: WireRef["kind"];
   sha: string;
 }): { label: string; icon: string } | undefined {
-  if (!chip.sha || chip.kind === "currentHead" || chip.name.endsWith("/HEAD")) return undefined;
+  if (!chip.sha || chip.kind === "currentHead" || isRemotePointer(chip)) return undefined;
   if (chip.kind === "tag") return { label: l10n.t("Checkout {0}…", chip.name), icon: "tag" };
   if (chip.kind === "remoteHead") return { label: l10n.t("Checkout {0}", chip.name), icon: "cloud" };
   return { label: l10n.t("Checkout {0}", chip.name), icon: "git-branch" };
@@ -240,7 +246,7 @@ export function chipMerge(
   chip: { name: string; kind: WireRef["kind"]; sha: string },
   current: string,
 ): { label: string; icon: string } | undefined {
-  if (!chip.sha || chip.kind === "currentHead" || chip.name.endsWith("/HEAD")) return undefined;
+  if (!chip.sha || chip.kind === "currentHead" || isRemotePointer(chip)) return undefined;
   // A branch chip of the current branch that is not marked currentHead (the
   // list's name for it, folded) is the current branch all the same.
   if (current && chip.kind === "head" && chip.name === current) return undefined;
@@ -255,6 +261,6 @@ export function chipMerge(
  * has its own chip) and a chip with no commit.
  */
 export function chipMergeInto(chip: { name: string; kind: WireRef["kind"]; sha: string }): { label: string; icon: string } | undefined {
-  if (!chip.sha || chip.name.endsWith("/HEAD")) return undefined;
+  if (!chip.sha || isRemotePointer(chip)) return undefined;
   return { label: l10n.t("Merge '{0}' into…", chip.name), icon: "git-merge" };
 }

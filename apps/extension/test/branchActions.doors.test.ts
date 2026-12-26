@@ -429,22 +429,77 @@ test("set upstream from the palette: picks the branch, then a remote branch (not
   w.git("push", "-q", "origin", "main:refs/heads/other");
   w.git("fetch", "-q", "origin");
   w.git("remote", "set-head", "origin", "main");
+  w.git("update-ref", "refs/remotes/origin/feature/HEAD", "HEAD");
+  w.git("remote", "add", "team/fork", ".");
+  w.git("update-ref", "refs/remotes/team/fork/HEAD", "HEAD");
   w.git("branch", "topic");
   reset([
     [/^Set the upstream for which branch\?$/, "topic"],
-    [/^Set upstream for topic$/, "refs/remotes/origin/other"],
+    [/^Set upstream for topic$/, "refs/remotes/origin/feature/HEAD"],
   ]);
   await actions.setUpstream(w.repos, undefined, w.refresh);
   assert.deepEqual(titles(), ["Set the upstream for which branch?", "Set upstream for topic"]);
   const offered = (asked[1] as { choices: { id: string; label: string }[] }).choices;
   assert.deepEqual(
     offered.map((c) => c.id).sort(),
-    ["refs/remotes/origin/main", "refs/remotes/origin/other"],
+    ["refs/remotes/origin/feature/HEAD", "refs/remotes/origin/main", "refs/remotes/origin/other"],
     "the remote's HEAD pointer is not offered",
   );
-  assert.ok(offered.some((c) => c.label === "origin/other"));
-  assert.equal(cfg(w.git, "branch.topic.merge"), "refs/heads/other");
-  assert.deepEqual(said("status"), ["$(check) Set upstream of topic → origin/other"]);
+  assert.ok(offered.some((c) => c.label === "origin/feature/HEAD"));
+  assert.equal(cfg(w.git, "branch.topic.merge"), "refs/heads/feature/HEAD");
+  assert.deepEqual(said("status"), ["$(check) Set upstream of topic → origin/feature/HEAD"]);
+});
+
+test("upstream picker groups by the longest configured remote name", async () => {
+  const w = world();
+  w.git("branch", "topic");
+  // Git rejects overlapping names in remote add, but reads them from config.
+  for (const remote of ["team", "team/fork", "team/other"]) {
+    w.git("config", `remote.${remote}.url`, ".");
+    w.git("update-ref", `refs/remotes/${remote}/feature/x`, "HEAD");
+  }
+  reset();
+  await actions.setUpstream(w.repos, node("topic"), w.refresh);
+  const spec = asked[0];
+  assert.ok(spec.kind === "pick");
+  for (const remote of ["team", "team/fork", "team/other"]) {
+    assert.equal(spec.choices.find((c) => c.id === `refs/remotes/${remote}/feature/x`)?.group, remote);
+  }
+});
+
+test("remove tracking works when push -u configured a branch outside the fetch refspec", async () => {
+  const w = world();
+  w.git("config", "remote.origin.fetch", "+refs/heads/main:refs/remotes/origin/main");
+  w.git("branch", "topic");
+  w.git("push", "-q", "-u", "origin", "topic");
+  assert.equal(cfg(w.git, "branch.topic.merge"), "refs/heads/topic");
+  assert.equal(w.git("for-each-ref", "--format=%(upstream:short)", "refs/heads/topic"), "");
+  reset([[/^Set upstream for topic$/, "unset"]]);
+  await actions.setUpstream(w.repos, node("topic"), w.refresh);
+  const spec = asked[0];
+  assert.ok(spec.kind === "pick");
+  assert.equal(spec.initialId, undefined);
+  assert.equal(spec.footerAction?.label, "Remove tracking");
+  assert.equal(cfg(w.git, "branch.topic.merge"), "");
+  assert.equal(cfg(w.git, "branch.topic.remote"), "");
+});
+
+test("tracked branch preselects its remote and can remove tracking even after pruning", async () => {
+  const w = world();
+  w.git("branch", "--track", "topic", "origin/main");
+  reset();
+  await actions.setUpstream(w.repos, node("topic"), w.refresh);
+  const spec = asked[0];
+  assert.ok(spec.kind === "pick");
+  assert.equal(spec.initialId, "refs/remotes/origin/main");
+  assert.equal(spec.choices[0].group, "origin");
+  assert.equal(spec.footerAction?.label, "Remove tracking");
+  w.git("update-ref", "-d", "refs/remotes/origin/main");
+  reset([[/^Set upstream for topic$/, "unset"]]);
+  await actions.setUpstream(w.repos, node("topic"), w.refresh);
+  assert.equal(cfg(w.git, "branch.topic.merge"), "");
+  assert.equal(cfg(w.git, "branch.topic.remote"), "");
+  assert.equal(w.git("rev-parse", "topic"), w.git("rev-parse", "main"));
 });
 
 test("set upstream, the remote branch not picked: nothing changes", async () => {

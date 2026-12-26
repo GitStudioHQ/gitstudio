@@ -12,6 +12,11 @@ but they share the same engine, so most Git behaviour lands in both at once.
 ## [2.13.0] - 2026-12-16
 
 ### Added
+- Search remote branches grouped by remote when setting an upstream. **Remove tracking** clears the local branch’s upstream and keeps both branches and their commits.
+
+## [2.13.0] - 2026-12-16
+
+### Added
 - **Merge a branch into any branch, not only the one you are on.** "Merge
   feature into…" in a branch's, a remote branch's or a tag's ⋯ menu (the
   current branch's too) and on a graph chip asks which local branch to merge

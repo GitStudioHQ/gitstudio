@@ -16,6 +16,8 @@ export interface RowRef {
   kind: "head" | "remote" | "tag";
   /** True for the branch HEAD currently points at. */
   current?: boolean;
+  /** Preserve the configured remote match even when Git shortened feature/HEAD. */
+  remoteHead?: boolean;
   /** The full name ("refs/heads/main") — what the checkout is planned from,
    *  because `name` is git's short form and "heads/release" names a revision,
    *  not a branch, once a tag shares the name. */

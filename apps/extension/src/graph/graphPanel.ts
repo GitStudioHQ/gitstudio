@@ -16,6 +16,7 @@ import type {
   CommitFileChange,
   FileActionId,
 } from "@gitstudio/host-bridge/commitDetailsProtocol";
+import { listGraphRefs } from "@gitstudio/git-service/RefProvider";
 import { buildWireRows, wireRefs } from "@gitstudio/host-bridge/graphWire";
 import {
   chipRefsUnderFilter,
@@ -1070,7 +1071,7 @@ export class CommitGraphPanel {
     this.hasAnyRemote = false;
     let refs: GitRef[] = [];
     try {
-      refs = await active.ctx.refs.listRefs();
+      refs = await listGraphRefs(active.ctx);
     } catch {
       refs = [];
     }

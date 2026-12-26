@@ -1481,6 +1481,8 @@ function registerIpc(): void {
   handle("branch:merge", (req) => bridge.branchMerge(req));
   handle("branch:rebase", (req) => bridge.branchRebase(req));
   handle("branch:rename", (req) => bridge.branchRename(req));
+  handle("branch:hasUpstream", (req) => bridge.branchHasUpstream(req));
+  handle("branch:unsetUpstream", (req) => bridge.branchUnsetUpstream(req));
   handle("branch:setUpstream", (req) => bridge.branchSetUpstream(req));
   handle("branch:deleteRemote", (req) => bridge.branchDeleteRemote(req));
   handle("commit:branches", (sha) => bridge.commitBranches(sha));
