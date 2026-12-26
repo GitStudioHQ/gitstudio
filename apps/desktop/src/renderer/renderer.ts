@@ -89,7 +89,7 @@ import type { BranchStart } from "../shared/branchStart";
 import { SUPPORT_LINKS, supportSentence } from "../shared/support";
 import { TerminalDock } from "./terminalDock";
 import { openCloneDialog } from "./cloneDialog";
-import { gget, peek, bust, bustEverywhere, dropCacheScope, setCacheScope, swr, sameData} from "./cache";
+import { cacheScope, gget, peek, bust, bustEverywhere, dropCacheScope, setCacheScope, swr, sameData} from "./cache";
 import { dropTabState } from "./tabState";
 import {
   el,
@@ -398,6 +398,8 @@ class App {
   private rowOrder: string[] = [];
   /** Paths being dragged right now; empty when no drag is in progress. */
   private dragPaths: string[] = [];
+  // Zero means the last write finished but its status has yet to be read.
+  private pendingStaging = new Map<string, number>();
   /** Relabels the toolbar's stash button whenever the selection changes. */
   private syncStashButton: (() => void) | undefined;
   /**
@@ -7448,6 +7450,7 @@ class App {
         toast(l10n.t("Select lines in the diff first."), "info");
         return;
       }
+      const finish = this.beginStaging();
       try {
         const boundaries = diffPanel.getSelectedBoundaries() ?? undefined;
         const r = await host.invoke("stage:lines", {
@@ -7460,8 +7463,9 @@ class App {
         else toast(openFile.staged ? l10n.t("Unstaged selected lines.") : l10n.t("Staged selected lines."), "success");
       } catch (e) {
         toast(cleanErr(e) || l10n.t("Couldn't apply the selected lines."), "error");
+      } finally {
+        finish();
       }
-      void this.repaintChanges();
     });
     const wsBtn = el("button", "topbar-icon dc-ws") as HTMLButtonElement;
     wsBtn.disabled = true;
@@ -7510,18 +7514,25 @@ class App {
     // "Stash 1 selected file…" and hand `[]` to `stashPaths`, which means the
     // whole working tree. A control must do what it says, even when the state
     // underneath it has moved.
-    let stashScope: string[] = [];
+    // A tick is staging, including individual hunks. A pathspec would take
+    // the unchecked hunks of a partly staged file too. Keep the split view's
+    // staging independent of its explicit row selection.
+    let checkedCount = 0;
+    let stashScope: string[] | "checked" = [];
     // Whether the working tree has been read for this render. Until it has —
     // and when the read fails — the button is disabled for want of an answer,
     // not because the tree is clean, so it must not say "Working tree clean".
     let treeRead = false;
     const syncStashBtn = (): void => {
-      stashScope = this.selectionPaths();
-      const n = stashScope.length;
+      stashBtn.disabled = !treeRead || !this.changesHaveWork || this.pendingStaging.has(cacheScope());
+      stashScope = checkedCount ? "checked" : this.selectionPaths();
+      const n = stashScope === "checked" ? checkedCount : stashScope.length;
       const label = !treeRead
         ? l10n.t("Stash")
-        : stashBtn.disabled
+        : !this.changesHaveWork
         ? l10n.t("Working tree clean")
+        : stashScope === "checked"
+          ? l10n.t("Stash everything staged ({0} {1})", n, n === 1 ? l10n.t("file") : l10n.t("files"))
         : n === 0
           ? l10n.t("Stash all changes…")
           : n === 1
@@ -7537,7 +7548,10 @@ class App {
       // With a selection live it follows it; otherwise it means the whole tree,
       // and the title has already said which. `stashScope` is what the title
       // was written from, so the two can never disagree.
-      void this.stashPaths(stashScope).then(() => this.clearSelection(lists, selBar));
+      const sameRepo = whileSameRepo();
+      void this.stashPaths(stashScope).then(() => {
+        if (sameRepo()) this.clearSelection(lists, selBar);
+      });
     });
 
     const popStashBtn = el("button", "mini-btn dc-stash-pop") as HTMLButtonElement;
@@ -7697,6 +7711,7 @@ class App {
       this.changesPanel = { root: this.currentRepo?.root ?? "", surface, panel: diffPanel };
       diffPanel.showEmpty(l10n.t("Select a file to view its diff."));
     }
+    diffPanel.beginStaging = () => this.beginStaging();
     this.activeMonacoView = diffPanel;
     // The toggle says what the panel does: Settings sets where comparisons
     // start, and a kept panel remembers what it was flipped to.
@@ -7710,10 +7725,12 @@ class App {
     // the app's landing view, for a working tree that had not changed. The
     // skeleton now appears only when there is genuinely nothing to show yet.
     let files: ChangedFile[];
+    const scope = cacheScope();
+    const afterStaging = this.pendingStaging.get(scope) === 0;
     const known = peek("status", undefined);
     if (known !== undefined) {
       files = known;
-      void gget("status", undefined, 0)
+      void gget("status", undefined, 0, { force: afterStaging })
         .then((fresh) => {
           // Drop an answer for a view the user has already left, and repaint
           // only on a real difference — a rebuild here would otherwise throw
@@ -7721,7 +7738,19 @@ class App {
           // few seconds for no reason.
           this.staleTreeWarned = false;
           if (this.currentView !== "changes" || !lists.isConnected) return;
-          if (sameData(fresh, known)) return;
+          if (afterStaging && this.pendingStaging.get(scope) === 0 && scope === cacheScope()) {
+            // Only unlock from a read that actually reached the cache. An
+            // invalidation can supersede a request even when it resolves.
+            if (peek("status", undefined) !== fresh) {
+              void this.showChangesView();
+              return;
+            }
+            this.pendingStaging.delete(scope);
+            if (sameData(fresh, known)) {
+              syncStashBtn();
+              return;
+            }
+          } else if (sameData(fresh, known)) return;
           void this.showChangesView();
         })
         .catch((e) => {
@@ -7739,7 +7768,15 @@ class App {
         });
     } else {
       try {
-        files = await gget("status", undefined, 3000);
+        files = await gget("status", undefined, 3000, { force: afterStaging });
+        if (!lists.isConnected || scope !== cacheScope()) return;
+        if (afterStaging && this.pendingStaging.get(scope) === 0) {
+          if (peek("status", undefined) !== files) {
+            void this.showChangesView();
+            return;
+          }
+          this.pendingStaging.delete(scope);
+        }
       } catch (e) {
         // A failed status load must not leave the skeleton spinning forever.
         lists.replaceChildren(
@@ -7992,7 +8029,6 @@ class App {
     // commit at all. Set on every render, before the empty-tree early return.
     this.changesHaveWork = files.length > 0;
     treeRead = true;
-    stashBtn.disabled = !this.changesHaveWork;
     this.syncCommitEnabled?.();
     // Rebuilt with the rows below, so a shift-range always covers what is on
     // screen rather than what was there before the last stage.
@@ -8009,6 +8045,7 @@ class App {
       return;
     }
     if (this.stagingModel() === "checkboxes") {
+      checkedCount = staged.length;
       // One list, a tick per file (issue #16). The tick IS the index: ticking
       // stages, unticking unstages, and the checked state is read back from what
       // git reports — so there is no shadow selection able to drift away from the
@@ -8220,11 +8257,15 @@ class App {
       ck.addEventListener("click", (ev) => {
         ev.stopPropagation();
         void (async () => {
-          const r = await host.invoke("hunks:stage", { path, index: h.index });
-          if (!r.ok) {
-            toast(r.message || l10n.t("Couldn't stage that change."), r.expected ? "info" : "error");
+          const finish = this.beginStaging();
+          try {
+            const r = await host.invoke("hunks:stage", { path, index: h.index });
+            if (!r.ok) {
+              toast(r.message || l10n.t("Couldn't stage that change."), r.expected ? "info" : "error");
+            }
+          } finally {
+            finish();
           }
-          void this.repaintChanges();
         })();
       });
       // 1-based, matching what an editor's gutter shows.
@@ -8933,17 +8974,21 @@ class App {
     selBar: HTMLElement,
   ): Promise<void> {
     const restore = channel === "discard" ? await this.beforeDiscard(paths) : undefined;
-    let failed = 0;
-    for (const path of paths) {
-      const r = await host.invoke(channel, path);
-      if (!r.ok) failed++;
+    const finish = this.beginStaging();
+    try {
+      let failed = 0;
+      for (const path of paths) {
+        const r = await host.invoke(channel, path);
+        if (!r.ok) failed++;
+      }
+      if (failed > 0) {
+        toast(failed === paths.length ? l10n.t("Nothing could be applied.") : l10n.t("{0} of {1} failed.", failed, paths.length), "error");
+      }
+      this.clearSelection(lists, selBar);
+      if (!failed) this.offerDiscardUndo(restore);
+    } finally {
+      finish();
     }
-    if (failed > 0) {
-      toast(failed === paths.length ? l10n.t("Nothing could be applied.") : l10n.t("{0} of {1} failed.", failed, paths.length), "error");
-    }
-    this.clearSelection(lists, selBar);
-    void this.repaintChanges();
-    if (!failed) this.offerDiscardUndo(restore);
   }
 
   /**
@@ -8997,24 +9042,24 @@ class App {
     );
   }
 
-  /** Stash the given paths, then refresh. Empty means the whole tree. */
-  private async stashPaths(paths: string[]): Promise<void> {
-    const r = await host.invoke("stash:save", { paths, message: undefined });
+  /** Empty paths mean the whole tree. Checked changes use only the index. */
+  private async stashPaths(scope: string[] | "checked"): Promise<void> {
+    const sameRepo = whileSameRepo();
+    const r = await host.invoke("stash:save", scope === "checked" ? { stagedOnly: true } : { paths: scope });
     if (!r.ok) {
       toast(r.message ?? l10n.t("Could not stash."), r.expected ? "info" : "error");
       return;
     }
-    // An empty `paths` means "the whole working tree", which is how the Stash
-    // button on the toolbar calls this — and it read as "Stashed 0 files.",
-    // which says the opposite of what just happened.
     toast(
-      paths.length === 0
-        ? l10n.t("Stashed all changes.")
-        : paths.length === 1
-          ? l10n.t("Stashed 1 file.")
-          : l10n.t("Stashed {0} files.", paths.length),
+      scope === "checked"
+        ? l10n.t("Stashed checked changes.")
+        : scope.length === 0
+          ? l10n.t("Stashed all changes.")
+          : scope.length === 1
+            ? l10n.t("Stashed 1 file.")
+            : l10n.t("Stashed {0} files.", scope.length),
     );
-    void this.repaintChanges();
+    if (sameRepo()) void this.repaintChanges();
   }
 
   /**
@@ -9042,11 +9087,25 @@ class App {
     if (this.currentView === "changes") void this.showChangesView();
   }
 
+  private beginStaging(): () => void {
+    const scope = cacheScope();
+    this.pendingStaging.set(scope, (this.pendingStaging.get(scope) ?? 0) + 1);
+    this.syncStashButton?.();
+    return () => {
+      const remaining = this.pendingStaging.get(scope)! - 1;
+      this.pendingStaging.set(scope, remaining);
+      if (remaining || scope !== cacheScope()) return;
+      bust("diff");
+      if (this.currentView === "changes") void this.showChangesView();
+    };
+  }
+
   private async changesAction(
     channel: "stage" | "unstage" | "discard" | "stageAll" | "unstageAll",
     path: string | undefined,
   ): Promise<void> {
     const restore = channel === "discard" && path ? await this.beforeDiscard([path]) : undefined;
+    const finish = this.beginStaging();
     try {
       const r =
         channel === "stageAll"
@@ -9065,8 +9124,9 @@ class App {
       }
     } catch (e) {
       toast(cleanErr(e) || l10n.t("The operation failed."), "error");
+    } finally {
+      finish();
     }
-    void this.repaintChanges();
   }
 
   private async doDesktopCommit(

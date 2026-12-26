@@ -102,8 +102,8 @@ export class DiffPanel {
   /** The mode actually on screen. Diverges from the stored preference whenever
    *  the inline worker misses its grace period and we fall back to Split. */
   private renderedMode?: DiffMode;
-  /** Fired after a tick changes the index, so the Changes list can refresh. */
-  public onStagingChanged?: () => void;
+  /** Returns the completion callback for this index write. */
+  public beginStaging?: () => () => void;
   /**
    * What is on screen, when it is something a caller may want to KEEP rather
    * than rebuild: the merge shell for one conflict model, a tagged pane, or a
@@ -499,6 +499,7 @@ export class DiffPanel {
     if (!view) return;
     // Locked while in flight so a double click cannot stage twice.
     view.setTicksBusy(true);
+    const finish = this.beginStaging?.();
     try {
       const r = await host.invoke("blocks:set", {
         path,
@@ -511,13 +512,12 @@ export class DiffPanel {
       });
       if (!r.ok) {
         toast(r.message ?? l10n.t("Could not stage that change."), r.expected ? "info" : "error");
-        this.onStagingChanged?.();
         return;
       }
       // Repaint from what git now holds, never from an optimistic guess.
       view.setStagingState(r.indexText ?? "");
-      this.onStagingChanged?.();
     } finally {
+      finish?.();
       view.setTicksBusy(false);
     }
   }

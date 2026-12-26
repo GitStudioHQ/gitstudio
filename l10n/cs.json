@@ -4180,6 +4180,7 @@
  "Stashed 1 file.": "1 soubor uložen do stash.",
  "Stashed all changes.": "Všechny změny uloženy do stash.",
  "Stashed by GitHub Desktop": "Uloženo do stash aplikací GitHub Desktop",
+ "Stashed checked changes.": "Zaškrtnuté změny byly uloženy do stash.",
  "Stashed your working changes.": "Vaše pracovní změny uloženy do stash.",
  "Stashed {0}": "Uloženo do stash: {0}",
  "Stashed {0} files.": "{0} souborů uloženo do stash.",
