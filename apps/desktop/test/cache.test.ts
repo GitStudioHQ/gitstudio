@@ -46,7 +46,7 @@ let calls: Call[] = [];
 // be installed first either way.
 interface CacheModule {
   peek: (c: string, p?: unknown, maxAge?: number) => unknown;
-  gget: (c: string, p?: unknown, ttl?: number) => Promise<unknown>;
+  gget: (c: string, p?: unknown, ttl?: number, opts?: { force?: boolean }) => Promise<unknown>;
   bust: (prefix?: string) => void;
   prime: (c: string, p: unknown, v: unknown) => void;
   setCacheScope: (root: string | undefined) => void;
@@ -98,6 +98,57 @@ test("two concurrent readers share one request", async () => {
   calls[0].resolve(["x"]);
   assert.deepEqual(await a, ["x"]);
   assert.deepEqual(await b, ["x"]);
+});
+
+test("an older read finishing first cannot publish or clear the forced read's pending marker", async () => {
+  const old = gget("status");
+  const fresh = gget("status", undefined, 0, { force: true });
+  assert.equal(calls.length, 2);
+  calls[0].resolve("before staging");
+  assert.equal(await old, "before staging");
+  assert.equal(peek("status"), undefined);
+
+  const joined = gget("status", undefined, -1);
+  assert.equal(calls.length, 2, "ordinary readers still join the forced read");
+  calls[1].resolve("after staging");
+  assert.equal(await fresh, "after staging");
+  assert.equal(await joined, "after staging");
+  assert.equal(peek("status"), "after staging");
+});
+
+test("a late result cannot overwrite a newer forced read or pin its settled promise", async () => {
+  prime("status", undefined, "cached");
+  const old = gget("status", undefined, Infinity, { force: true });
+  const fresh = gget("status", undefined, Infinity, { force: true });
+  assert.equal(calls.length, 2, "force bypasses both a warm value and an active read");
+  assert.equal(peek("status"), "cached");
+  calls[1].resolve("new");
+  await fresh;
+  calls[0].resolve("old");
+  await old;
+  assert.equal(peek("status"), "new");
+
+  const next = gget("status", undefined, -1);
+  assert.equal(calls.length, 3, "the settled read no longer blocks a refresh");
+  calls[2].resolve("next");
+  assert.equal(await next, "next");
+});
+
+test("a failed forced read allows a retry while the original request is still pending", async () => {
+  const old = gget("status");
+  const fresh = gget("status", undefined, 0, { force: true });
+  calls[1].reject(new Error("offline"));
+  await assert.rejects(fresh, /offline/);
+  const retry = gget("status");
+  assert.equal(calls.length, 3);
+  calls[0].reject(new Error("late failure"));
+  await assert.rejects(old, /late failure/);
+  const joined = gget("status");
+  assert.equal(calls.length, 3, "the late rejection leaves the retry pending");
+  calls[2].resolve("recovered");
+  assert.equal(await retry, "recovered");
+  assert.equal(await joined, "recovered");
+  assert.equal(peek("status"), "recovered");
 });
 
 test("the payload is part of the key", async () => {
