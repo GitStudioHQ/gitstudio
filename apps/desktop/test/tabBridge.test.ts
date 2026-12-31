@@ -251,3 +251,22 @@ test("…even if another tab came to the front while the question was up", async
   b.endSession(G.id);
   b.endSession(H.id);
 });
+
+test("a push finishing in the background can refresh sync status only in its original tab", async () => {
+  b.setActiveSession(A);
+  const push = b.host.invoke("branch:push", { fullName: "refs/heads/topic" });
+  const completion = push.then(() => b.host.invoke("sync:status", undefined));
+  const request = calls.at(-1)!;
+  b.setActiveSession(B);
+  request.resolve({ ok: true, changed: true });
+  await flush();
+  assert.equal(calls.at(-1), request, "no refresh in B");
+
+  b.setActiveSession(A);
+  await flush();
+  const refresh = calls.at(-1)!;
+  assert.equal(refresh.channel, "sync:status");
+  assert.deepEqual(refresh.scope, { root: A.root });
+  refresh.resolve({});
+  await completion;
+});

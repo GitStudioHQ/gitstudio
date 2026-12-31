@@ -1097,7 +1097,8 @@ function registerIpc(): void {
   // push-force-reviewed: pure forwarder — the renderer decides about force
   // and it rides through in opts.
   handle("sync:push", (opts) => bridge.syncPush(opts || undefined));
-  handle("branch:push", (a) => bridge.branchPush(a.fullName));
+  handle("branch:planLease", (a) => bridge.planLease(a.fullName));
+  handle("branch:push", (a) => bridge.branchPush(a.fullName, a.lease));
   handle("branch:publish", (req) => bridge.branchPublishAs(req));
 
   // Branch management.

@@ -404,6 +404,31 @@ test("Escape in a submenu steps back one level; a second Escape closes the menu"
   assert.equal(menuEl(), null);
 });
 
+test("Fetch closing a stale branch submenu returns the keyboard to the switcher", () => {
+  let fetched = false;
+  open([{ label: "topic", submenu: () => [
+    { label: "Fetch", keepOpen: true, onClick: () => { fetched = true; } },
+  ] }]);
+  press("ArrowRight");
+  press("Enter");
+  assert.ok(fetched);
+  assert.equal(focusedLabel(), "Fetch");
+  ui.closeMenu({ fallback: () => assert.fail("the switcher is still connected") });
+  assert.equal(subEl(), null);
+  assert.equal(menuEl(), null);
+  assert.equal(doc.activeElement, anchor);
+});
+
+test("closing after a row refresh focuses the replacement trigger", () => {
+  open([{ label: "Fetch", keepOpen: true, onClick: () => {} }]);
+  press("Enter");
+  anchor.remove();
+  const replacement = doc.createElement("button");
+  doc.body.appendChild(replacement);
+  ui.closeMenu({ fallback: () => replacement as never });
+  assert.equal(doc.activeElement, replacement);
+});
+
 test("Tab from a submenu closes the whole menu back to the trigger", () => {
   open(withActions([]));
   press("ArrowRight");

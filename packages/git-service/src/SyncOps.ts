@@ -534,6 +534,8 @@ export class SyncOps {
 
     const args = ["push"];
     if (opts?.force) {
+      // A reviewed branch push only authorizes replacing that branch.
+      if (branch && opts.lease && !opts.tags) args.push("--no-follow-tags");
       // ALWAYS an explicit expected value: the tip the user last SAW — the
       // caller's lease when it read one before a fetch, else the
       // remote-tracking ref as last fetched. It names the ref on the REMOTE,
@@ -1186,7 +1188,7 @@ export class SyncOps {
    * What an amend and a rebase keep, and a colleague's commit does not, is the
    * AUTHOR and the AUTHOR DATE; what they change is the COMMITTER date, to the
    * moment of the rewrite. So: true only when every commit the upstream has
-   * that HEAD lacks is matched, one to one, by a commit HEAD has that the
+   * that the local branch lacks is matched, one to one, by a local commit the
    * upstream lacks, with the same author and author date and committed LATER
    * than the one it replaces. One commit there that we did not rewrite —
    * somebody else's, or a merge — and it is a divergence.
@@ -1199,10 +1201,16 @@ export class SyncOps {
    * amend made within the same second as the commit it replaces, which no
    * timestamp can tell from a fresh commit.
    */
-  async rewroteUpstream(signal?: AbortSignal): Promise<boolean> {
+  async rewroteUpstream(
+    signal?: AbortSignal,
+    // A named branch's reviewed tips, independent of HEAD and subsequent fetches.
+    branch?: { local: string; expected: string },
+  ): Promise<boolean> {
+    const local = branch?.local ?? "HEAD";
+    const upstream = branch?.expected ?? "@{upstream}";
     const fmt = ["--format=%an%x00%ae%x00%ad%x00%ct", "--date=raw"];
-    const theirs = await this.proc.run(["log", ...fmt, "HEAD..@{upstream}", "--"], { signal });
-    const ours = await this.proc.run(["log", ...fmt, "@{upstream}..HEAD", "--"], { signal });
+    const theirs = await this.proc.run(["log", ...fmt, `${local}..${upstream}`, "--"], { signal });
+    const ours = await this.proc.run(["log", ...fmt, `${upstream}..${local}`, "--"], { signal });
     if (theirs.code !== 0 || ours.code !== 0) {
       return false;
     }

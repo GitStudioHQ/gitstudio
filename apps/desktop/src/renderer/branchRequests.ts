@@ -1,3 +1,5 @@
+import type { BranchInfo } from "../shared/ipc";
+
 // How the Branches view names a branch to git and to a person (issue #30's
 // follow-up). Pure, so the rules are testable without a DOM.
 //
@@ -77,4 +79,10 @@ export function upstreamLabel(b: { upstreamRef?: string; upstream?: string }): s
  *  without its leading dashes. */
 export function renameSuggestion(name: string): string {
   return name.replace(/^-+/, "") || "renamed";
+}
+
+export function canPushWithLease(b: BranchInfo): boolean {
+  return b.fullName.startsWith("refs/heads/") &&
+    !!b.upstream && !!b.upstreamRef?.startsWith("refs/remotes/") &&
+    !b.gone && b.ahead > 0 && b.behind > 0;
 }
