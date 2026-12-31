@@ -143,6 +143,12 @@ export interface GraphInitMessage {
    */
   refPreset?: RefPreset;
   /**
+   * The file or folder these rows are the history of (#172), relative to the
+   * repository root; absent for the whole history. Set by "Show Folder
+   * History", cleared by `clearPathFilter`; never remembered.
+   */
+  pathFilter?: string;
+  /**
    * The changed-file menu's actions this host can carry out (#172), when they
    * differ from the webview's default: a Remote, WSL, container or web window
    * has no local file manager to reveal in.
@@ -484,6 +490,8 @@ export type GraphWebviewMessage =
    * actually applied (refs that no longer exist are dropped on the way).
    */
   | { type: "setRefFilter"; refs: GraphRefFilter }
+  /** The header's path chip was closed (#172): the whole history again. */
+  | { type: "clearPathFilter" }
   /**
    * "Checkout <ref>" from a chip's own menu (issue #30). Right-clicking a chip
    * used to open the row's commit menu, whose first items check out the refs

@@ -153,3 +153,32 @@ test("#97: an init + fetch that never checked out draws the fetched history", as
   assert.deepEqual(page.rows.map((row) => row.sha), [two, one]);
   assert.deepEqual(chipsAt(page, two), ["refs/remotes/origin/main"]);
 });
+
+// ── #172: one folder's history ───────────────────────────────────────────────
+
+test("a path narrows the graph to the commits that changed it, joined up, and leaves nothing behind", async () => {
+  const { r, bridge } = repoWithBridge("scopes-path");
+  r.write("src/a.txt", "0\n");
+  const c0 = r.commitAll("src 0");
+  r.write("other.txt", "x\n");
+  r.commitAll("other");
+  r.write("src/a.txt", "1\n");
+  const c2 = r.commitAll("src 1");
+  r.write("other.txt", "y\n");
+  const tip = r.commitAll("other again");
+
+  const p = await bridge.graphLoad({ skip: 0, limit: 50, path: "src" });
+  assert.deepEqual(p.rows.map((x) => x.sha), [c2, c0]);
+  assert.equal(p.pathFilter, "src");
+  assert.equal(p.totalColumns, 1, "the two are one line, not two loose ends");
+  assert.equal(p.hasMore, false);
+
+  const all = await bridge.graphLoad({ skip: 0, limit: 50 });
+  assert.equal(all.rows.length, 4);
+  assert.equal(all.rows[0].sha, tip);
+  assert.equal(all.pathFilter, undefined);
+
+  // Taken as a name, never as a pattern, and never outside the repository.
+  assert.deepEqual((await bridge.graphLoad({ skip: 0, limit: 50, path: "sr*" })).rows, []);
+  assert.equal((await bridge.graphLoad({ skip: 0, limit: 50, path: "../x" })).pathFilter, undefined);
+});

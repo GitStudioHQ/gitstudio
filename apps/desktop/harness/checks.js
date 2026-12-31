@@ -11923,6 +11923,41 @@
       c.eq(p?.refKind, "remote", "…so the main process creates or switches to the local branch");
     },
 
+    // #172: Show File / Folder History, from the details pane's own menu.
+    "a-files-history-narrows-the-graph-and-its-chip-widens-it": async (f) => {
+      const c = check(f);
+      await settle(600);
+      const sr = $("gitstudio-graph")?.shadowRoot;
+      const pane = $(".graph-details gitstudio-commit-details")?.shadowRoot;
+      c.ok(!!sr && !!pane, "the graph and the details are mounted");
+      if (!sr || !pane) return;
+      const loads = () => window.__GS_GRAPH_LOADS;
+      const rows = () => $$(".row", sr).length;
+      const before = rows();
+      const row = pane.querySelector('.ftree [role="treeitem"]');
+      c.ok(!!row, "a changed file is listed");
+      row?.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, composed: true, cancelable: true, clientX: 1300, clientY: 500 }));
+      await settle(200);
+      const item = pane.querySelector('.fmenu-item[data-action="history"]');
+      c.ok(!!item, "its menu offers its history");
+      item?.click();
+      await settle(500);
+      const path = loads().at(-1)?.path;
+      c.ok(!!path, "the graph is asked for that path");
+      const chip = sr.querySelector(".gh-path");
+      c.eq(text(chip?.querySelector(".lbl")), path, "the header names it");
+      c.ok(rows() > 0 && rows() < before, `fewer commits (${before} → ${rows()})`);
+      const box = chip?.getBoundingClientRect();
+      const next = sr.querySelector(".gh-branches")?.getBoundingClientRect();
+      c.ok(!!box && !!next && box.width > 40 && box.right <= next.left, "the chip has room beside the branch picker");
+      if (new URLSearchParams(location.search).get("hold")) return;
+      chip?.click();
+      await settle(500);
+      c.eq(loads().at(-1)?.path, undefined, "its press asks for every commit again");
+      c.ok(!sr.querySelector(".gh-path"), "and it goes");
+      c.eq(rows(), before, "with every commit back");
+    },
+
     "the-branch-picker-clears-the-dock": async (f) => {
       const c = check(f);
       await settle(600);

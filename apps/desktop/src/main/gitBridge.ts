@@ -29,7 +29,7 @@ import { listGraphRefs } from "@gitstudio/git-service/RefProvider";
 import { buildWireRows, wireRefs } from "@gitstudio/host-bridge/graphWire";
 import { combinedChanges } from "@gitstudio/git-service/combinedChanges";
 import { commitBlockerMessage } from "@gitstudio/git-service/StagingProvider";
-import { stashBlockerMessage } from "@gitstudio/git-service/StashProvider";
+import { literalPathspec, stashBlockerMessage } from "@gitstudio/git-service/StashProvider";
 import { restoreStash, stashStack, type StashPlace } from "@gitstudio/git-service/stashRestore";
 import { optionLikeCheckout, planRefCheckout, refShortName } from "@gitstudio/git-service/checkoutRef";
 import { checkedOutElsewhere, checkedOutElsewhereMessage } from "@gitstudio/git-service/branchElsewhere";
@@ -418,6 +418,8 @@ class GraphState {
    * CURRENT_BRANCH), so a request is compared with what was asked for.
    */
   refFilter: GraphRefFilter = null;
+  /** The file or folder the accumulated pages are the history of (#172). */
+  path: string | undefined;
   /** What that filter walks for the accumulated pages — resolved against the
    *  fresh load's listing, HEAD only when detached (filterWalk). Every page,
    *  the chips and graph:reaches read this one value. */
@@ -530,7 +532,9 @@ export class GitBridge {
     // appending a page of one history to another is the splice this chain
     // exists to prevent.
     const setsFilter = opts.refs !== undefined && !sameRefFilter(opts.refs, g.refFilter);
-    const fresh = skip === 0 || !g.primed || setsFilter;
+    // Relative and inside the repository, or not a path to walk at all.
+    const path = opts.path && containedPath(ctx.root, opts.path) ? opts.path : undefined;
+    const fresh = skip === 0 || !g.primed || setsFilter || path !== g.path;
 
     if (fresh) {
       // Supersede anything queued behind us: those pages describe the history we
@@ -539,6 +543,7 @@ export class GitBridge {
       g.records.clear();
       g.loaded = [];
       g.primed = true;
+      g.path = path;
       await this.loadRefs(ctx, g);
       // The filter: the request's, else the one remembered for this repo —
       // pruned against the refs that exist now (a remembered branch can be
@@ -608,10 +613,11 @@ export class GitBridge {
 
   /** What a page says about the filter: the full names its rows were walked
    *  from (the picker ticks these) and the preset they stand for, if any. */
-  private filterFields(g: GraphState): Pick<GraphPage, "refFilter" | "refPreset"> {
+  private filterFields(g: GraphState): Pick<GraphPage, "refFilter" | "refPreset" | "pathFilter"> {
     return {
       refFilter: g.walk.refs,
       ...(g.walk.preset ? { refPreset: g.walk.preset } : {}),
+      ...(g.path ? { pathFilter: g.path } : {}),
     };
   }
 
@@ -665,6 +671,9 @@ export class GitBridge {
       // so skip-based paging stays consistent across the load.
       refs: g.walk.refs ?? undefined,
       head: g.walk.head,
+      // git rewrites parents to the nearest commit that touched the path, so
+      // the lanes join up without the commits in between (#172).
+      ...(g.path ? { paths: [literalPathspec(g.path)] } : {}),
       maxCount,
       skip,
     })) {
@@ -4631,6 +4640,17 @@ function stashRequest(req: unknown): { ref: unknown; stashFirst?: unknown } {
 async function commitActionRefusal(ctx: GitContext, req: CommitActionRequest): Promise<CommitActionResult | undefined> {
   const short = req.sha.slice(0, 7);
   if (req.action === "tag" || req.action === "branch") {
+    // The name is typed: one git will not take is the user's input, said
+    // before git runs (report #111). git's own check, so it is never stricter.
+    const ns = req.action === "tag" ? "tags" : "heads";
+    if (req.name && (await ctx.process.run(["check-ref-format", `refs/${ns}/${req.name}`])).code !== 0) {
+      return {
+        ok: false,
+        changed: false,
+        expected: true,
+        message: l10n.t("\"{0}\" isn't a name git takes.", req.name),
+      };
+    }
     const r = await ctx.process.run(["rev-parse", "--verify", "--quiet", `${req.sha}^{commit}`]);
     if (r.code === 0 && r.stdout.trim()) return undefined;
     return {

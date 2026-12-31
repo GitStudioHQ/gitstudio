@@ -122,8 +122,8 @@ export function refFilterLabel(
  * tick, a preset, or a checkout under "Current branch" (the ticks move) is a
  * different history, and opens at its top.
  */
-export function scrollKey(filter: GraphRefFilter, preset?: RefPreset): string {
-  return JSON.stringify([preset ?? "", filter === null ? null : [...filter].sort()]);
+export function scrollKey(filter: GraphRefFilter, preset?: RefPreset, path?: string): string {
+  return JSON.stringify([preset ?? "", filter === null ? null : [...filter].sort(), path ?? ""]);
 }
 
 /** The picker's footnote: what the selection is, and the way back to All. */

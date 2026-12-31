@@ -7,6 +7,15 @@ import { userStateOutcome } from "../src/gitOutcomes";
 // (names invented); every "reports" row is a failure the app can cause itself.
 
 const SKIPS: Array<[string, string]> = [
+  // Reports #110-#130 (Dec 2026), names invented.
+  ["error: could not write index", "another git process holds the lock"],
+  ["fatal: credential helper '/opt/acme/helper' told us to quit", "no credentials, or not these ones"],
+  ['Load key "/home/x/.ssh/id_acme": incorrect passphrase supplied to decrypt private key?\nfatal: failed to write commit object', "the commit could not be signed"],
+  ["error: gpg failed to sign the data:\ngpg: signing failed: Bad passphrase\nfatal: failed to write commit object", "the commit could not be signed"],
+  ["fatal: couldn't find remote ref refs/heads/feature/x", "the branch it pulls from is gone"],
+  ["error: You're on a case-insensitive filesystem, and the remote you are\ntrying to fetch from has references that only differ in casing.", "branch names that differ only in case"],
+  ["error: Entry 'src/app.ts' not uptodate. Cannot merge.\nfatal: Could not reset index file to revision 'HEAD'.", "uncommitted changes are in the way"],
+  ["error: Could not read 4ef53ae4ef53ae4ef53ae4ef53ae4ef53ae4ef53\nfatal: Failed to traverse parents of commit 4ef53ae4ef53ae4ef53ae4ef53ae4ef53ae4ef53", "the repository is damaged"],
   [
     "To https://github.com/acme/widget.git\n ! [rejected]        main -> main (fetch first)\nerror: failed to push some refs to 'https://github.com/acme/widget.git'\nhint: Updates were rejected because the remote contains work that you do not\nhint: have locally.",
     "the remote branch moved on",

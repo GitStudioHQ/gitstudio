@@ -3412,18 +3412,24 @@
       applied: graphRefFilter,
       walked: walk,
       sentRefList: sendList,
+      path: req && req.path,
     });
     const ticked = new Set(walk || []);
     const reached = new Set();
     for (const f of walk || []) for (const sha of reachOf(f)) reached.add(sha);
+    // One folder's history (#172): every third commit touched it, on one line.
+    const path = req && req.path;
     const rows = graphBase.rows
       .filter((r) => !walk || reached.has(r.sha))
+      .filter((_, i) => !path || i % 3 === 0)
+      .map((r) => (path ? { ...r, column: 0, color: 0, isMerge: false, segments: [{ fromColumn: 0, toColumn: 0, color: 0 }] } : r))
       .map((r) => ({
         ...r,
         refs: walk ? r.refs.filter((c) => c.kind === "tag" || ticked.has(chipFullName(c))) : r.refs,
       }));
     const out = { ...graphBase, rows, nextSkip: rows.length, refFilter: walk, refListSig: sig };
     if (refPreset) out.refPreset = refPreset;
+    if (path) out.pathFilter = path;
     if (sendList) out.refList = list;
     else delete out.refList;
     return out;

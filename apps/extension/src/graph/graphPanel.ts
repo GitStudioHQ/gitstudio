@@ -17,6 +17,7 @@ import type {
   FileActionId,
 } from "@gitstudio/host-bridge/commitDetailsProtocol";
 import { listGraphRefs } from "@gitstudio/git-service/RefProvider";
+import { literalPathspec } from "@gitstudio/git-service/StashProvider";
 import { buildWireRows, wireRefs } from "@gitstudio/host-bridge/graphWire";
 import {
   filterWalk,
@@ -234,6 +235,9 @@ export class CommitGraphPanel {
    *  ref listing, HEAD only when detached (filterWalk). Every page, the
    *  chips and a reveal's reach question read this one value. */
   private walk: FilterWalk = { refs: null, head: true };
+  /** The file or folder whose history the graph shows (#172), relative to the
+   *  repository root. For this graph and this repository only, never stored. */
+  private pathFilter: string | undefined;
   private hasAnyRemote = false;
   private currentHeadSha = "";
   private nextSkip = 0;
@@ -399,6 +403,9 @@ export class CommitGraphPanel {
         break;
       case "setRefFilter":
         void this.setRefFilter(msg.refs);
+        break;
+      case "clearPathFilter":
+        void this.setPathFilter(undefined);
         break;
       case "setFilesLayout":
         // Every graph hears it back through the store, this one included.
@@ -612,6 +619,8 @@ export class CommitGraphPanel {
       return;
     }
 
+    // Another repository's folder is no filter of this one's.
+    if (this.repoRoot !== active.root) this.pathFilter = undefined;
     this.repoRoot = active.root;
     this.records.clear();
     this.loaded = [];
@@ -688,6 +697,7 @@ export class CommitGraphPanel {
           // ticks these — and the preset they stand for, when they do.
           refFilter: this.walk.refs,
           ...(this.walk.preset ? { refPreset: this.walk.preset } : {}),
+          ...(this.pathFilter ? { pathFilter: this.pathFilter } : {}),
         },
         this.refList,
       );
@@ -705,7 +715,9 @@ export class CommitGraphPanel {
       // Which commits may be reordered by dragging (issue #18). Sent after
       // graphInit so the rows exist to mark, and NOT awaited into the load path
       // — it is one local rev-list, but the graph must never wait on it.
-      void this.sendRebaseChain(active, controller.signal);
+      // Never under a path filter: a drag sends back the whole chain as drawn,
+      // and commits that did not touch the path are not drawn.
+      if (!this.pathFilter) void this.sendRebaseChain(active, controller.signal);
       // Real author photos (GitHub) land asynchronously and replace the
       // Gravatar/initials placeholders in place — never blocking the graph.
       void this.loadAuthorAvatars(active, controller.signal);
@@ -1030,6 +1042,9 @@ export class CommitGraphPanel {
       // so skip-based paging stays consistent across the load.
       refs: this.walk.refs ?? undefined,
       head: this.walk.head,
+      // git rewrites parents to the nearest commit that touched the path, so
+      // the lanes join up without the commits in between (#172).
+      ...(this.pathFilter ? { paths: [literalPathspec(this.pathFilter)] } : {}),
       maxCount: limit,
       skip,
       signal,
@@ -1061,6 +1076,13 @@ export class CommitGraphPanel {
       return;
     }
     this.refFilter = refs && refs.length > 0 ? refs : null;
+    await this.loadInitial();
+  }
+
+  /** Show only the commits that changed `path` (#172), or every one again. */
+  private async setPathFilter(path: string | undefined): Promise<void> {
+    if (path === this.pathFilter) return;
+    this.pathFilter = path;
     await this.loadInitial();
   }
 
@@ -1414,6 +1436,13 @@ export class CommitGraphPanel {
    * and a commit the filter hides is said so, with the way out.
    */
   private async revealUnloaded(sha: string): Promise<void> {
+    if (this.pathFilter) {
+      // A folder's history leaves most commits out. Somebody asked for this
+      // one: the whole history comes back, and the reveal is replayed on it.
+      this.pendingReveal = sha;
+      await this.setPathFilter(undefined);
+      return;
+    }
     const active = this.repos.getActive();
     const walk = this.walk;
     if (active && walk.refs && !(await active.ctx.log.walkReaches(sha, walk.refs, { head: walk.head }))) {
@@ -1501,6 +1530,8 @@ export class CommitGraphPanel {
       // commit history still renders from our git-service in the meantime.
       return false;
     }
+    // A folder's history need not have HEAD in it to hang the node from.
+    if (this.pathFilter) return false;
     if (!headInWalk(this.walk, this.refList, this.records, this.currentHeadSha)) {
       // A filter that leaves the current branch out (issue #30) walks no
       // HEAD, and a WIP node parented on a commit the graph does not have
@@ -1698,7 +1729,8 @@ export class CommitGraphPanel {
    * Reveal is the Explorer view's, for a file in the workspace's folders; one
    * outside them (a repository opened from elsewhere) is not in that view, and
    * is revealed in the OS's file manager instead. Show File History is the
-   * command's own, on this file.
+   * command's own, on this file; Show Folder History narrows this graph to the
+   * commits that changed the folder.
    */
   private async runFileAction(action: FileActionId, path: string, dir: boolean): Promise<void> {
     const uri = this.workingTreeUri(path);
@@ -1730,7 +1762,8 @@ export class CommitGraphPanel {
           return;
         }
         case "history":
-          if (!dir) await vscode.commands.executeCommand("gitstudio.openFileAtRevision", uri);
+          if (dir) await this.setPathFilter(path.replace(/\/+$/, ""));
+          else await vscode.commands.executeCommand("gitstudio.openFileAtRevision", uri);
           return;
       }
     } catch (error) {

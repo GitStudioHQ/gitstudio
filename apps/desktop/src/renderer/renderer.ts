@@ -10893,6 +10893,14 @@ class App {
     const deeper = (): void => {
       toast(`${short} is further back than the loaded history — its details are below.`, "info");
     };
+    if (graph?.pathFilter) {
+      // A folder's history (#172) leaves most commits out: the whole history
+      // comes back for the one that was asked for.
+      void graph.setPathFilter(undefined).then(() => {
+        if (this.currentView === "graph" && this.graph === graph) this.revealWhenReady(sha);
+      });
+      return;
+    }
     if (!graph?.refFilter) {
       deeper();
       return;
@@ -11299,11 +11307,11 @@ class App {
    * A changed file's or folder's context menu in the details pane (#172) —
    * one wiring for one commit's files (renderDetails) and several commits'
    * (showSelection): the working-tree file, Finder / Explorer, and its path.
-   * Open Changes and Expand / Collapse All are the pane's own. No Show File
-   * History: the app has no history of a file to show.
+   * Open Changes and Expand / Collapse All are the pane's own. Show File /
+   * Folder History narrows the graph to the commits that changed it.
    */
   private wireFileMenu(panel: CommitDetailsEl): void {
-    panel.fileActions = ["openFile", "revealInOS", "copyPath", "copyRelativePath"];
+    panel.fileActions = ["openFile", "revealInOS", "copyPath", "copyRelativePath", "history"];
     panel.revealInOSLabel = REVEAL_LABEL;
     panel.addEventListener("gs-file-action", (e) => {
       const d = (e as CustomEvent<FileActionRequest>).detail;
@@ -11321,6 +11329,9 @@ class App {
         }
         case "copyRelativePath":
           void copyText(d.path, l10n.t("Copied the path."));
+          break;
+        case "history":
+          void this.graph?.setPathFilter(d.path.replace(/\/+$/, ""));
           break;
       }
     });

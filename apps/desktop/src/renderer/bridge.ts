@@ -423,6 +423,15 @@ export class GraphHostAdapter {
     await this.page(true, refs);
   }
 
+  /** The file or folder this graph is the history of (#172); every page asks for it. */
+  private path: string | undefined;
+
+  async setPathFilter(path: string | undefined): Promise<void> {
+    this.path = path;
+    this.reset();
+    await this.page(true);
+  }
+
   /** Loads the next page (called when the element nears its bottom). */
   async loadMore(): Promise<void> {
     if (this.exhausted) {
@@ -441,6 +450,7 @@ export class GraphHostAdapter {
       const result = await host.invoke("graph:load", {
         skip: this.skip,
         refs,
+        ...(this.path ? { path: this.path } : {}),
         ...(this.refListSig !== undefined ? { refListSig: this.refListSig } : {}),
       });
       if (myGen !== this.gen) {

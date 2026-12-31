@@ -273,6 +273,28 @@ test("closing the window kills a clone still in flight instead of orphaning it",
   }
 });
 
+test("a killed clone ends even when something it started lives on, holding its pipes", { timeout: 30_000 }, async () => {
+  // What Windows CI hit: an ssh started just as the tree was being listed. This
+  // one outlives git on purpose, and goes by itself.
+  const parent = temp("clonedest");
+  const node = process.execPath.split("\\").join("/");
+  const undo = serveOwnSsh(`"${node}" -e "process.stderr.write('hello from ssh\\n');setTimeout(()=>{},12000)"`);
+  try {
+    let killedAt = 0;
+    const res = await startClone({ url: "ssh://git@example.invalid/acme/slow.git", parentDir: parent }, (p) => {
+      if (!killedAt && /hello from ssh/.test(p.raw)) {
+        killedAt = Date.now();
+        killActiveClones();
+      }
+    });
+    assert.ok(killedAt, "ssh was running when it was killed");
+    assert.equal(res.ok, false);
+    assert.ok(Date.now() - killedAt < 8_000, `ended at once, not when ssh did (${Date.now() - killedAt} ms)`);
+  } finally {
+    undo();
+  }
+});
+
 // ── pickers and lists ────────────────────────────────────────────────────────
 
 test("the clone-folder picker opens at the configured folder and answers the chosen path", async () => {

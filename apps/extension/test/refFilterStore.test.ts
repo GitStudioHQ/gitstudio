@@ -109,7 +109,7 @@ test("the graph host routes a filter change through the store, and reloads from 
   // (graphRefListCourier.test.ts).
   assert.match(
     load,
-    /this\.postInit\(\s*\{[\s\S]*?refFilter: this\.walk\.refs,\s*\.\.\.\(this\.walk\.preset \? \{ refPreset: this\.walk\.preset \} : \{\}\),\s*\},\s*this\.refList,\s*\);/,
+    /this\.postInit\(\s*\{[\s\S]*?refFilter: this\.walk\.refs,\s*\.\.\.\(this\.walk\.preset \? \{ refPreset: this\.walk\.preset \} : \{\}\),\s*\.\.\.\(this\.pathFilter \? \{ pathFilter: this\.pathFilter \} : \{\}\),\s*\},\s*this\.refList,\s*\);/,
   );
 });
 

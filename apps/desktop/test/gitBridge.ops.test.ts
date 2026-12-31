@@ -74,10 +74,11 @@ test("branch and tag from the commit menu are made at that commit", async () => 
   assert.deepEqual(await t.bridge.commitAction({ action: "tag", sha: first, name: "at-first" }), { ok: true, changed: true });
   assert.equal(t.git("rev-parse", "refs/tags/at-first").trim(), first);
 
-  // A name git rejects is git's refusal, said.
+  // A name git rejects is said before git runs, and is no crash (report #111).
   const bad = await t.bridge.commitAction({ action: "branch", sha: first, name: "has space" });
   assert.equal(bad.ok, false);
-  assert.match(bad.message ?? "", /not a valid branch name/);
+  assert.equal(bad.expected, true);
+  assert.equal(bad.message, "\"has space\" isn't a name git takes.");
 });
 
 test("tag and branch on a commit the repository does not have are refused before git, expected", async () => {

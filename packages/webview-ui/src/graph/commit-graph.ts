@@ -301,6 +301,8 @@ export type GraphAction =
   /** The Branches picker changed the filter (issue #30): rebuild the graph
    *  around these fully-qualified refs (null = all), and remember it. */
   | { type: "setRefFilter"; refs: GraphRefFilter }
+  /** The header's path chip was closed (#172): the whole history again. */
+  | { type: "clearPathFilter" }
   /** "Checkout <ref>" from a chip's own menu — the host runs it as it runs
    *  the commit menu's item of the same name (a tag asks first). `fullName`
    *  is the ref resolved through the picker's list (chipRefs): the chip's
@@ -333,6 +335,7 @@ export class CommitGraph extends LitElement {
     errorMessage: { attribute: false },
     head: { attribute: false },
     refFilter: { attribute: false },
+    pathFilter: { attribute: false },
     refPreset: { attribute: false },
     refList: { attribute: false },
     palette: { state: true },
@@ -675,6 +678,11 @@ export class CommitGraph extends LitElement {
     .gh-scope.scoped {
       background: color-mix(in srgb, var(--gs-accent) 22%, transparent);
     }
+    /* The path whose history is shown (#172). A long one is cut at its START:
+       the folder's own name is at the end. */
+    .gh-path { height: 22px; padding: 0 6px; gap: 5px; margin: 0; min-width: 0; max-width: 260px; flex: 0 1 auto; }
+    .gh-path .codicon { font-size: 12px; opacity: 0.85; flex: none; }
+    .gh-path .lbl { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; direction: rtl; }
     .gh-scope-pop { min-width: 150px; }
     /* The scope popover anchors to the search box's scope button (left-ish). */
     .gh-scope-pop { right: auto; left: 0; }
@@ -815,6 +823,10 @@ export class CommitGraph extends LitElement {
       .gh-search { min-width: 130px; flex-basis: 200px; }
       /* keep the scope trigger icon-only when space is tight */
       .gh-scope > span:not(.codicon) { display: none; }
+      /* …the path chip too: its icon and its ×, whole, the search giving up
+         the room. */
+      .gh-path { flex: none; }
+      .gh-path ~ .gh-search { min-width: 84px; }
       /* The Branches trigger is icon-only here too and sits well left of
          centre, so its popover opens rightwards — leftwards it would run off
          the pane. Capped to the pane besides. */
@@ -1878,6 +1890,8 @@ export class CommitGraph extends LitElement {
   declare head: string;
   /** The branch filter the rows were built under (issue #30); null = all. */
   declare refFilter: GraphRefFilter;
+  /** The file or folder the rows are the history of (#172), or undefined. */
+  declare pathFilter: string | undefined;
   /** The preset that filter IS, when the host says so (a graphInit's
    *  refPreset): lit in the picker, named by the trigger. */
   declare refPreset: RefPreset | undefined;
@@ -2191,7 +2205,7 @@ export class CommitGraph extends LitElement {
       // the new graph part-way down (Sep 2 instead of HEAD) and, sitting near
       // the new bottom, chain-loaded every page at once. A refresh under the
       // same filter keeps its place, as it always has.
-      const key = scrollKey(this.refFilter, this.refPreset);
+      const key = scrollKey(this.refFilter, this.refPreset, this.pathFilter);
       if (this.rowsKey !== undefined && key !== this.rowsKey) this.scrollToTop();
       this.rowsKey = key;
       this.rebuildIndex();
@@ -4502,6 +4516,7 @@ export class CommitGraph extends LitElement {
         >
       </span>
       ${count ? html`<span class="gh-count">${count}</span>` : nothing}
+      ${this.pathFilterHtml()}
       <span class="gh-spacer"></span>
       ${this.branchesControlHtml()}
       <span class="gh-search ${q ? "active" : ""}">
@@ -4551,6 +4566,25 @@ export class CommitGraph extends LitElement {
         <span class="codicon codicon-refresh"></span>
       </button>
     </div>`;
+  }
+
+  /** What the rows are the history of, when that is one file or folder
+   *  (#172) — and, pressed, the way back to the whole history. */
+  private pathFilterHtml() {
+    const path = this.pathFilter;
+    if (!path) return nothing;
+    const label = l10n.t("Only commits that changed {0}. Press to show all commits.", path);
+    return html`<button
+      class="gh-scope scoped gh-path"
+      type="button"
+      title=${label}
+      aria-label=${label}
+      @click=${() => this.onAction({ type: "clearPathFilter" })}
+    >
+      <span class="codicon codicon-history" aria-hidden="true"></span>
+      <span class="lbl"><bdi>${path}</bdi></span>
+      <span class="codicon codicon-close" aria-hidden="true"></span>
+    </button>`;
   }
 
   private searchPlaceholder(): string {
@@ -4930,6 +4964,15 @@ export class CommitGraph extends LitElement {
       return html`${header}<div class="placeholder" role="status">
           <div class="spinner" aria-hidden="true"></div>
           <div class="ph-title">${l10n.t("Looking for a repository…")}</div>
+        </div>${nothing}`;
+    }
+    if (this.status === "empty" && this.pathFilter) {
+      return html`${header}<div class="placeholder">
+          <span class="ph-icon codicon codicon-history"></span>
+          <div class="ph-title">${l10n.t("No commits changed {0}", this.pathFilter)}</div>
+          <button class="ph-retry" @click=${() => this.onAction({ type: "clearPathFilter" })}>
+            ${l10n.t("Show all commits")}
+          </button>
         </div>${nothing}`;
     }
     if (this.status === "empty") {

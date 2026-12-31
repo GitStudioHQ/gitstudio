@@ -359,7 +359,8 @@ export class StashProvider {
     // "Was there anything to stash?" is both the question the user actually has
     // and the one with a stable answer.
     const blocker = await this.nothingToStash(opts);
-    const before = opts?.stagedOnly ? await this.newest(opts) : undefined;
+    const narrowed = opts?.stagedOnly || paths.length > 0;
+    const before = narrowed ? await this.newest(opts) : undefined;
     const r = await this.proc.run(args, { signal: opts?.signal });
     if (r.code !== 0) {
       // `--staged` stores the stash FIRST and takes the staged changes out of
@@ -394,6 +395,17 @@ export class StashProvider {
       // asked before the push, so it is both the more accurate answer and the
       // more useful one.
       if (blocker) {
+        // …except that a file changed in its line endings alone (autocrlf)
+        // reads as modified in `git status` and as nothing in a diff: with a
+        // pathspec git stores a stash of NOTHING, then fails on the empty
+        // patch ("No valid patches in input", report #117). Take it back. Only
+        // one that holds no change at all, so nothing can be lost.
+        if (!opts?.stagedOnly) {
+          const made = await this.newest(opts);
+          if (made && made !== before && (await this.holdsNothing(made, opts))) {
+            await this.drop(made);
+          }
+        }
         return { ok: true, created: false, stderr: r.stderr, blocker };
       }
       return { ok: false, created: false, stderr: r.stderr };
@@ -401,6 +413,18 @@ export class StashProvider {
     return blocker
       ? { ok: true, created: false, stderr: r.stderr, blocker }
       : { ok: true, created: true, stderr: r.stderr };
+  }
+
+  /** Whether a stash holds no change at all: its files and its index are its
+   *  base's, and it has no untracked half. */
+  private async holdsNothing(stash: string, opts?: GitRunOptions): Promise<boolean> {
+    const o = { signal: opts?.signal };
+    const [files, index, untracked] = await Promise.all([
+      this.proc.run(["diff", "--quiet", `${stash}^1`, stash, "--"], o),
+      this.proc.run(["diff", "--quiet", `${stash}^1`, `${stash}^2`, "--"], o),
+      this.proc.run(["rev-parse", "--verify", "--quiet", `${stash}^3`], o),
+    ]);
+    return files.code === 0 && index.code === 0 && untracked.code !== 0;
   }
 
   /** The sha of the newest stash, or undefined when there is none. */

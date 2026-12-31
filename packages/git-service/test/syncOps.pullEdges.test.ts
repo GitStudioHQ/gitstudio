@@ -149,3 +149,19 @@ test("aheadBehind honours an abort signal that never fires", async () => {
     s.cleanup();
   }
 });
+
+test("a branch whose remote branch was deleted says so, as the user's situation (report #120)", async () => {
+  const s = synced("ff-gone");
+  try {
+    s.me.git("checkout", "-q", "-b", "side");
+    s.me.git("push", "-q", "-u", "origin", "side");
+    s.me.git("checkout", "-q", "main");
+    s.other().git("push", "-q", "origin", "--delete", "side");
+    const r = await s.ctx().sync.pullFastForward("side");
+    assert.equal(r.ok, false);
+    assert.equal(r.expected, true, r.stderr);
+    assert.match(r.stderr, /'side' tracks origin\/side, which no longer exists on the remote/);
+  } finally {
+    s.cleanup();
+  }
+});

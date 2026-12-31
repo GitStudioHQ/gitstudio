@@ -22,7 +22,7 @@ import { mapJob, mapRun, type RawJob, type RawRun } from "./maps";
 import { sliceLogDelta, type LogDelta } from "./logTail";
 import { PAGE_CAPS } from "../githubPaging";
 import { ExpectedError } from "../expectedError";
-import { errorFields, githubHttpError, networkError } from "../githubErrors";
+import { errorFields, GitHubNotFound, githubHttpError, networkError } from "../githubErrors";
 import { netFetch } from "../netFetch";
 import type {
   ActionsRunsFilter,
@@ -181,12 +181,24 @@ export async function listRuns(
   if (filter?.actor) qs.set("actor", filter.actor);
   if (filter?.event) qs.set("event", filter.event);
   if (filter?.status) qs.set("status", filter.status);
-  const raw = await client.requestPagedKey<RawRun>(
-    `${base}?${qs.toString()}`,
-    "workflow_runs",
-    PAGE_CAPS.runs,
-  );
-  return raw.map(mapRun);
+  try {
+    const raw = await client.requestPagedKey<RawRun>(
+      `${base}?${qs.toString()}`,
+      "workflow_runs",
+      PAGE_CAPS.runs,
+    );
+    return raw.map(mapRun);
+  } catch (err) {
+    if (!(err instanceof GitHubNotFound)) throw err;
+    // Neither is a path we built wrong (report #130): the workflow was deleted
+    // while its runs were on screen, or this account cannot see the repository.
+    throw new ExpectedError(
+      filter?.workflowId
+        ? l10n.t("This workflow no longer exists on GitHub.")
+        : l10n.t("GitHub has no Actions runs to show for {0}. It may have been renamed or deleted, or this account can't see it.", `${owner}/${repo}`),
+      { cause: err },
+    );
+  }
 }
 
 /** A single run plus its jobs (GET /actions/runs/{id} + /jobs), for the detail pane. */
@@ -527,7 +539,7 @@ export async function setVariable(
     });
     return ok();
   } catch (err) {
-    if (!isNotFound(err)) return fail(err);
+    if (!(err instanceof GitHubNotFound)) return fail(err);
     // Doesn't exist yet → create it.
     try {
       await client.requestBody("POST", base, { name: req.name, value: req.value });
@@ -558,12 +570,6 @@ export async function deleteVariable(
 }
 
 // ── Download helpers ─────────────────────────────────────────────────────────
-
-/** The client's 404 maps to "Not found on GitHub." — detect it to drive the
- *  variable PATCH→POST upsert without a second HEAD round-trip. */
-function isNotFound(err: unknown): boolean {
-  return err instanceof Error && /not found on github/i.test(err.message);
-}
 
 /** Sanitize an artifact name into a single safe path segment (no separators,
  *  control chars, or leading dots), so the save path can't escape Downloads. */

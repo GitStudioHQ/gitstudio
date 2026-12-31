@@ -181,6 +181,11 @@ export class ComparePanel {
 
   /** Re-run the comparison and re-render. */
   private async update(): Promise<void> {
+    // A ref picker outlives the panel it was opened from: closed meanwhile,
+    // even setting its title throws "Webview is disposed" (report #127).
+    if (this.disposed) {
+      return;
+    }
     // Snapshot the inputs. update() is deliberately unserialized and
     // onDidChange fires often; a mode flip or ref pick landing while the git
     // call is in flight used to marry the NEW inputs to the OLD result for
