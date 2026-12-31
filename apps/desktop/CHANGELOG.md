@@ -45,6 +45,8 @@ but they share the same engine, so most Git behaviour lands in both at once.
   instead of git's "couldn't find remote ref".
 - Stash & Retry, and stashing chosen files, no longer fail with "No valid
   patches in input" when a file differs only in its line endings.
+- Closing the window during a clone on Windows always ends the clone. One caught
+  just as it was starting ssh could be left waiting for good.
 - Adding a new Actions variable creates it. It failed with "Not Found".
 - A branch or tag name git doesn't take is said so before anything runs.
 - Stashing only the staged changes, when they sit right next to unstaged ones in

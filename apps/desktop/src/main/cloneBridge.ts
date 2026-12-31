@@ -42,11 +42,23 @@ export function killActiveClones(): void {
  * open — so the clone never reported that it ended, and the ssh outlived the
  * window. taskkill /T takes the whole tree; elsewhere the children go when git
  * does.
+ *
+ * taskkill lists the tree once, so an ssh git starts at that very moment is
+ * missed and still holds the pipes. Once git itself is gone nothing more is
+ * read from them: letting go is what ends the clone, whoever else is left.
  */
 function killTree(child: ReturnType<typeof spawn>): void {
+  child.once("exit", () => {
+    child.stdout?.destroy();
+    child.stderr?.destroy();
+  });
   if (process.platform === "win32" && child.pid !== undefined) {
     try {
-      spawn("taskkill", ["/pid", String(child.pid), "/T", "/F"], { stdio: "ignore", windowsHide: true }).on("error", () => child.kill());
+      spawn("taskkill", ["/pid", String(child.pid), "/T", "/F"], { stdio: "ignore", windowsHide: true })
+        .on("error", () => child.kill())
+        .on("exit", (code) => {
+          if (code !== 0) child.kill();
+        });
       return;
     } catch {
       /* fall through to a plain kill */
