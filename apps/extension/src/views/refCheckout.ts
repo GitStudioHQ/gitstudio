@@ -52,7 +52,12 @@ export async function resolveListedRef<R extends RefLikeArg>(
   } catch {
     return undefined;
   }
-  const hit = refs.find((r) => r.type === ref.type && r.name === ref.name);
+  // The branch menu spells out nested HEAD refs which Git can shorten
+  // to their parent path. Match that exact remote ref before a short name.
+  const exact = ref.type === "remote" && ref.name.endsWith("/HEAD")
+    ? refs.find((r) => r.type === "remote" && r.fullName === `refs/remotes/${ref.name}`)
+    : undefined;
+  const hit = exact ?? refs.find((r) => r.type === ref.type && r.name === ref.name);
   return hit && hit.fullName ? hit : undefined;
 }
 

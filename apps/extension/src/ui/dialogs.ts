@@ -22,6 +22,7 @@ import * as l10n from "@vscode/l10n";
 
 /** One row in a pick list. */
 export interface DialogChoice {
+  group?: string;
   /** Stable identifier handed back to the caller. */
   id: string;
   label: string;
@@ -119,6 +120,9 @@ export interface DialogOption {
 export interface PickSpec extends BaseSpec {
   kind: "pick";
   choices: DialogChoice[];
+  initialId?: string;
+  footerAction?: { id: string; label: string };
+  emptyLabel?: string;
   /** Show a filter box above the list. Defaults on past 8 choices. */
   filter?: boolean;
   /** Checkboxes under the choices (see DialogOption). */
@@ -220,7 +224,7 @@ export async function promptInput(
 export async function promptPick(
   spec: Omit<PickSpec, "kind">,
 ): Promise<string | undefined> {
-  if (spec.choices.length === 0) {
+  if (spec.choices.length === 0 && !spec.footerAction && !spec.emptyLabel) {
     return undefined;
   }
   const r = await run({ ...spec, kind: "pick" });

@@ -5,6 +5,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { GitContext } from "@gitstudio/git-service/GitContext";
+import { resolveListedRef } from "../src/views/refCheckout";
 import { branchActionWords, branchesPayload } from "../src/changes/branchMenuData";
 
 // What the Changes view's branch menu is sent, from what real git lists: a
@@ -87,6 +88,16 @@ test("the remotes are sent by name: one whose name holds a slash, one whose URL 
     git(repo, "remote", "remove", "team/eu");
     rmSync(eu, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   }
+});
+
+test("the branch menu keeps nested HEAD branches and omits configured remote pointers", async () => {
+  const refs = ["origin/feature", "origin", "team/fork"].map((name) => ({
+    name, type: "remote" as const, fullName: `refs/remotes/${name}/HEAD`, sha: "abc", isCurrent: false,
+  }));
+  const menu = branchesPayload(refs, [], [], ["origin", "team/fork"]);
+  assert.deepEqual(menu.remote, ["origin/feature/HEAD"]);
+  const picked = await resolveListedRef({ refs: { listRefs: async () => refs } }, { type: "remote", name: menu.remote[0] });
+  assert.equal(picked?.fullName, "refs/remotes/origin/feature/HEAD");
 });
 
 test("a branch action is named as the menu names it: Pull, not 'Update (pull)'", () => {

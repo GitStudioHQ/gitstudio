@@ -1,4 +1,5 @@
 import type { GitRef } from "@gitstudio/git-service/index";
+import { remoteBranchOf } from "@gitstudio/git-service/BranchOps";
 import { resettableBranches } from "@gitstudio/git-service/branchReset";
 import * as l10n from "@vscode/l10n";
 
@@ -67,13 +68,12 @@ export function branchesPayload(
       upstreamOnRemote: resettable.has(r.name),
       ...(r.gone ? { gone: true } : {}),
     }));
-  // Not a remote's HEAD pointer. git shortens refs/remotes/origin/HEAD to
-  // the bare remote name ("origin"), so the "/HEAD" test never matched it:
-  // the menu listed a remote branch called "origin" whose checkout could
-  // only fail. `symref` is what marks it (the Branches tree's twin).
+  // Git can shorten origin/feature/HEAD to origin/feature. Resolve the
+  // configured remote before deciding whether HEAD is the whole branch name.
+  const names = remoteNames.length ? new Set(remoteNames) : undefined;
   const remote = refs
-    .filter((r) => r.type === "remote" && !r.symref && !r.name.endsWith("/HEAD"))
-    .map((r) => r.name);
+    .filter((r) => r.type === "remote" && !r.symref && remoteBranchOf(r.fullName, names)?.branch !== "HEAD")
+    .map((r) => r.fullName.endsWith("/HEAD") ? r.fullName.slice("refs/remotes/".length) : r.name);
   // Tags sorted so "newest" (highest version) floats up — a numeric-aware
   // descending compare puts v1.10 above v1.9 and v2 above v1.
   const tags = refs

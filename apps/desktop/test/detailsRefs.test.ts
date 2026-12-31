@@ -51,6 +51,9 @@ before(() => {
   tip = g(repo, "rev-parse", "HEAD");
   g(repo, "push", "-q", "-u", "origin", "refs/heads/main:refs/heads/main");
   g(repo, "remote", "set-head", "origin", "main");
+  g(repo, "remote", "add", "team/fork", upstream);
+  g(repo, "update-ref", "refs/remotes/team/fork/HEAD", tip);
+  g(repo, "update-ref", "refs/remotes/origin/feature/HEAD", tip);
   ctx = new GitContext({ root: repo });
   bridge = new GitBridge({ getContext: () => ctx } as unknown as RepoStore);
 });
@@ -69,6 +72,8 @@ test("the pane's chips are the graph's: origin/HEAD is a pointer, not a chip", a
   assert.ok(details && details.kind === "commit");
   const pane = details.refs.map((r) => r.fullName);
   assert.ok(!pane.includes("refs/remotes/origin/HEAD"), `no origin/HEAD chip in the pane: ${JSON.stringify(pane)}`);
+  assert.ok(!pane.includes("refs/remotes/team/fork/HEAD"));
+  assert.ok(pane.includes("refs/remotes/origin/feature/HEAD"));
   assert.deepEqual(pane, row?.refs.map((r) => r.fullName), "the same chips as the graph's row, in the same order");
   // …and every chip the pane shows resolves in the list its menu uses.
   for (const r of details.refs) {

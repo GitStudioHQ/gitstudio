@@ -159,6 +159,8 @@ test("chipCheckout: what a chip's menu offers to check out, and what it declines
   // click, so it offers the checkout too — under the same rules.
   assert.deepEqual(chipCheckout({ name: "feature/x", kind: "head", sha: "abc" }), { label: "Checkout feature/x", icon: "git-branch" });
   assert.deepEqual(chipCheckout({ name: "origin/feature/x", kind: "remoteHead", sha: "abc" }), { label: "Checkout origin/feature/x", icon: "cloud" });
+  assert.equal(chipCheckout({ name: "feature/HEAD", kind: "head", sha: "abc" })?.label, "Checkout feature/HEAD");
+  assert.equal(chipCheckout({ name: "origin/feature/HEAD", kind: "remoteHead", sha: "abc" })?.label, "Checkout origin/feature/HEAD");
   // A tag asks first (it detaches), so its label says so.
   assert.deepEqual(chipCheckout({ name: "v1", kind: "tag", sha: "abc" }), { label: "Checkout v1…", icon: "tag" });
   // Nothing to switch to: the branch you are on, and a remote's HEAD pointer.

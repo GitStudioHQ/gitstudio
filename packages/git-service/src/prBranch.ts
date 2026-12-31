@@ -137,8 +137,23 @@ export async function fetchPrBranch(
   t: Pick<PrBranchTarget, "headRef" | "remote">,
   opts?: { signal?: AbortSignal },
 ): Promise<{ sha: string } | { error: string; gone?: boolean }> {
-  const bad = nameProblem(t);
-  if (bad) return { error: bad };
+  if (!isSafeRemoteName(t.remote)) return { error: l10n.t("\"{0}\" isn't a remote name.", t.remote) };
+  return fetchConfiguredBranch(proc, t, opts);
+}
+
+/** The caller resolved the remote from Git configuration. Its name can
+ * contain slashes, so validate each component before building the refspec. */
+export async function fetchConfiguredBranch(
+  proc: PrGitRunner,
+  t: Pick<PrBranchTarget, "headRef" | "remote">,
+  opts?: { signal?: AbortSignal },
+): Promise<{ sha: string } | { error: string; gone?: boolean }> {
+  if (!t.remote.split("/").every(isSafeRemoteName)) {
+    return { error: l10n.t("\"{0}\" isn't a remote name.", t.remote) };
+  }
+  if (!isSafeBranchName(t.headRef)) {
+    return { error: l10n.t("\"{0}\" isn't a branch name git takes.", t.headRef) };
+  }
   const tracking = `refs/remotes/${t.remote}/${t.headRef}`;
   const f = await proc.run(["fetch", "--no-tags", "--", t.remote, `+refs/heads/${t.headRef}:${tracking}`], opts);
   if (f.code !== 0) {

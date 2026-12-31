@@ -9244,7 +9244,7 @@ export class CommitViewProvider
     function openPickDialog(spec) {
       var choices = spec.choices || [];
       var useFilter = spec.filter === undefined ? choices.length > 8 : !!spec.filter;
-      var sel = 0;
+      var sel = Math.max(0, choices.findIndex(function (c) { return c.id === spec.initialId; }));
       var shown = choices;
       var panel = beginDialog(spec);
       if (spec.message) {
@@ -9270,6 +9270,13 @@ export class CommitViewProvider
 
       // No confirm button: a pick IS the commit, exactly like the branch menu.
       var foot = el("div", "rp-foot");
+      if (spec.footerAction) {
+        var action = document.createElement("button");
+        action.textContent = spec.footerAction.label;
+        action.style.marginRight = "auto";
+        action.addEventListener("click", function () { closeDialog(spec.footerAction.id); });
+        foot.appendChild(action);
+      }
       var cancel = document.createElement("button");
       cancel.textContent = l10nT("Cancel");
       cancel.addEventListener("click", function () { closeDialog(undefined); });
@@ -9288,10 +9295,17 @@ export class CommitViewProvider
         if (sel < 0) sel = 0;
         list.textContent = "";
         if (!shown.length) {
-          list.appendChild(el("div", "rp-empty", l10nT("No matches")));
+          var empty = el("div", "rp-empty");
+          empty.textContent = !choices.length && spec.emptyLabel || l10nT("No matches");
+          list.appendChild(empty);
           return;
         }
         shown.forEach(function (c, i) {
+          if (c.group && (!i || shown[i - 1].group !== c.group)) {
+            var heading = el("div", "rp-empty");
+            heading.textContent = c.group;
+            list.appendChild(heading);
+          }
           var row = choiceRow(c, i === sel, false);
           row.addEventListener("click", function () { closeDialog(c.id); });
           list.appendChild(row);
@@ -9328,6 +9342,7 @@ export class CommitViewProvider
 
       render();
       if (input) input.focus(); else panel.focus();
+      if (spec.initialId) list.querySelector(".rp-row.sel")?.scrollIntoView?.({ block: "nearest" });
     }
 
     /** Choose any number of options — the answer is a (possibly empty) id list. */

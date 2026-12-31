@@ -316,7 +316,7 @@ async function fillHero(hero: HTMLElement, nav: SectionNav, live: () => boolean)
         line({
           icon: "cloud-upload",
           tone: "warn",
-          text: l10n.t("This branch has never been pushed"),
+          text: l10n.t("No upstream"),
           hint: l10n.t("Branches"),
           onClick: () => nav("branches"),
         }),

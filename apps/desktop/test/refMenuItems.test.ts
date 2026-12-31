@@ -43,6 +43,14 @@ test("a remote branch is offered, and carries its kind for the tracking checkout
   assert.equal(items[0].confirm, undefined, "it acts immediately, like the extension's");
 });
 
+test("the configured remote decides whether a shortened HEAD ref gets Checkout", () => {
+  const ref = { name: "origin/feature", kind: "remote" as const, fullName: "refs/remotes/origin/feature/HEAD" };
+  const items = refMenuItems([{ ...ref, remoteHead: false }]);
+  assert.equal(items[0]?.label, "Checkout origin/feature/HEAD");
+  assert.equal(items[0]?.ref.fullName, ref.fullName);
+  assert.deepEqual(refMenuItems([{ ...ref, remoteHead: true }]), []);
+});
+
 test("origin/HEAD is never offered", () => {
   // A symbolic pointer at the remote's default branch: checking it out detaches
   // at whatever it points to. It rides along on a very common row.
