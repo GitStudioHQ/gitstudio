@@ -775,6 +775,7 @@
  "Nothing to stash — nothing is staged.": "スタッシュするものはありません — 何もステージされていません。",
  "Nothing to stash — the files you selected have no changes.": "スタッシュするものはありません — 選択したファイルには変更がありません。",
  "Nothing to stash — the working tree is clean.": "スタッシュするものはありません — 作業ツリーはクリーンです。",
+ "Nothing was stashed — in at least one file, staged lines are right next to unstaged ones, and git can't separate them. Stage or unstage those lines together, then stash again.": "何もスタッシュされませんでした — 少なくとも 1 つのファイルで、ステージ済みの行とステージされていない行が隣り合っていて、git では分離できません。それらの行をまとめてステージするかステージ解除してから、もう一度スタッシュしてください。",
  "Nothing was stashed — the files you selected are new ones git isn't tracking yet. Stash again with \"Include untracked files\" to put those away too.": "何もスタッシュされませんでした — 選択したファイルは git が未追跡の新規ファイルです。「追跡されていないファイルを含める」を付けて再度スタッシュすれば、それらも退避できます。",
  "Nothing was stashed — the only changes are new files git isn't tracking yet. Stash again with \"Include untracked files\" to put those away too.": "何もスタッシュされませんでした — ある変更は git が未追跡の新規ファイルだけです。「追跡されていないファイルを含める」を付けて再度スタッシュすれば、それらも退避できます。",
  "Nothing was written. {0} changed outside the merge editor: reload the merge, or keep that edit, first.": "何も書き込まれませんでした。{0} はマージエディターの外で変更されています: マージを再読み込みするか、先にその編集を残してください。",

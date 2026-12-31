@@ -132,7 +132,7 @@ test("a remembered selection that is entirely gone falls back to All, and says s
   assert.ok(shasOf(page).includes(sideTip), "…and every branch is walked");
 });
 
-test("branch chips follow the filter: unticked branches draw none — the current one included (tags: graphLoadScopes.test.ts)", async () => {
+test("a filter leaves out history, and with it the chips on it (labels on drawn commits: graphLoadScopes.test.ts)", async () => {
   const all = await bridge.graphLoad({ skip: 0, maxCount: 50 });
   const chipsAt = (p: typeof all, sha: string) => p.rows.find((r) => r.sha === sha)?.refs.map((r) => r.name) ?? [];
   assert.deepEqual(chipsAt(all, sideTip), ["side"]);
@@ -140,9 +140,9 @@ test("branch chips follow the filter: unticked branches draw none — the curren
 
   const only = await bridge.graphLoad({ skip: 0, maxCount: 50, refs: ["refs/tags/v1"] });
   assert.equal(only.rows.some((r) => r.sha === mainTip), false, "main (HEAD's branch, unticked) is not walked");
-  assert.deepEqual(chipsAt(only, tagged), ["v1"], "the ticked tag keeps its chip");
+  assert.deepEqual(chipsAt(only, tagged), ["v1"], "the ticked tag has its chip");
   const withMain = await bridge.graphLoad({ skip: 0, maxCount: 50, refs: ["refs/tags/v1", "refs/heads/main"] });
-  assert.deepEqual(chipsAt(withMain, mainTip), ["main"], "ticked, the current branch has its chip");
+  assert.deepEqual(chipsAt(withMain, mainTip), ["main"], "walked, the current branch has its chip");
   assert.equal(only.rows.some((r) => r.sha === sideTip), false, "side is not even in the walk");
 
   // The picker still lists everything — a filtered-out ref must be tickable.

@@ -1,6 +1,6 @@
 import { strict as assert } from "node:assert";
 import { test } from "node:test";
-import { relativeTime } from "../src/util/relativeTime";
+import { ageInWords, relativeTime } from "../src/util/relativeTime";
 
 // All cases pin an explicit `now` so the test is hermetic (no wall-clock
 // dependency) — and never imports `vscode`, keeping it runnable under plain tsx.
@@ -52,4 +52,23 @@ test("boundary transitions are exact", () => {
   assert.equal(relativeTime(NOW - HOUR, NOW), "1h");
   assert.equal(relativeTime(NOW - (DAY - 1), NOW), "23h");
   assert.equal(relativeTime(NOW - DAY, NOW), "1d");
+});
+
+test("in words, minutes and months cannot be mistaken for each other (#182)", () => {
+  assert.equal(ageInWords(NOW - 3 * MINUTE, "en", NOW), "3 minutes ago");
+  assert.equal(ageInWords(NOW - 3 * MONTH, "en", NOW), "3 months ago");
+  assert.equal(ageInWords(NOW - DAY, "en", NOW), "1 day ago");
+  assert.equal(ageInWords(NOW - 2 * YEAR, "en", NOW), "2 years ago");
+});
+
+test("in words, the display language's own (#182)", () => {
+  assert.equal(ageInWords(NOW - 3 * MINUTE, "zh-cn", NOW), "3分钟前");
+  assert.equal(ageInWords(NOW - 3 * MONTH, "zh-cn", NOW), "3个月前");
+  assert.equal(ageInWords(NOW - 3 * HOUR, "de", NOW), "vor 3 Stunden");
+  assert.equal(ageInWords(NOW - 3 * HOUR, "not a language", NOW), "3 hours ago", "an odd tag falls back to English");
+});
+
+test("in words, under a minute and in the future there is no age to say", () => {
+  assert.equal(ageInWords(NOW - 59, "en", NOW), undefined);
+  assert.equal(ageInWords(NOW + 5000, "en", NOW), undefined);
 });
