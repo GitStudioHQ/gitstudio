@@ -461,7 +461,7 @@ export class AiBridge {
       if (r.text.trim().length > 0 || r.stopReason === "stop" || r.stopReason === "length") {
         return { ok: true, message: l10n.t("Connected — {0} responded.", model ?? "model"), model: model ?? "model" };
       }
-      return { ok: false, message: l10n.t("The model returned an empty response.") };
+      return { ok: false, expected: true, message: l10n.t("The model returned an empty response.") };
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
       // What the provider said about THIS connection — a key it refused, an
@@ -593,7 +593,7 @@ export class AiBridge {
         return { requestId, ok: false, expected: true, message: l10n.t("Request cancelled.") };
       }
       if (text === null) {
-        return { requestId, ok: false, message: l10n.t("The model returned nothing.") };
+        return { requestId, ok: false, expected: true, message: l10n.t("The model returned nothing.") };
       }
       return { requestId, ok: true, text };
     } catch (err) {
@@ -604,7 +604,9 @@ export class AiBridge {
         requestId,
         ok: false,
         message: err instanceof Error ? err.message : String(err),
-        ...(isExpectedError(err) || abort.signal.aborted ? { expected: true } : {}),
+        ...(isExpectedError(err) || abort.signal.aborted || providerAnswer(err, resolved.conn)
+          ? { expected: true }
+          : {}),
       };
     } finally {
       this.aborts.delete(requestId);
@@ -1001,4 +1003,15 @@ export function connectionAnswer(err: unknown, userEdited = false): boolean {
   const s = err.status;
   if (s === 404) return userEdited;
   return s === undefined || s === 401 || s === 403 || s === 429 || s >= 500;
+}
+
+/**
+ * The same answer to a one-shot task. A CLI is not a connection: one that was
+ * found and could not start keeps reporting (one not installed is an
+ * ExpectedError already). An agent run and a chat say a provider's refusal as
+ * an event, so theirs never gets this far.
+ */
+function providerAnswer(err: unknown, conn: Connection): boolean {
+  if (conn.wire === "cli") return false;
+  return connectionAnswer(err, Object.values(conn.models).some((m) => isUserEdited(conn, m)));
 }

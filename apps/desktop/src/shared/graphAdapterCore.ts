@@ -29,6 +29,7 @@ export function nextGraphMessage(
       hasMore: page.hasMore,
       refFilter: page.refFilter,
       ...(page.refPreset ? { refPreset: page.refPreset } : {}),
+      ...(page.pathFilter ? { pathFilter: page.pathFilter } : {}),
       // Only when the page carried one: absent means the element's list is
       // current (the request said which one it holds — see GraphHostAdapter).
       ...(page.refList ? { refList: page.refList } : {}),

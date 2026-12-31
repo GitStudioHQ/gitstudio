@@ -701,6 +701,7 @@ const CASES = [
   ["a-scope-that-walks-nothing-keeps-its-picker", "graph", { extra: "unborn=1&graphfilter=current" }],
   ["a-fresh-repository-gets-the-tile-under-any-scope", "graph", { extra: "unborn=1&norefs=1&graphfilter=current" }],
   ["a-commit-the-filter-hides-says-so-and-offers-every-branch", "graph"],
+  ["a-files-history-narrows-the-graph-and-its-chip-widens-it", "graph~click:.row%20.subject", { extra: "stack=1" }],
   ["the-branch-picker-clears-the-dock", "graph~click:.dock-chevron", { height: 700 }],
   ["a-details-chip-opens-the-graphs-chip-menu", "graph"],
   // Files changed as a list or a folder tree (#81).

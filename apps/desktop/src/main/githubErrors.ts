@@ -145,13 +145,20 @@ export async function githubHttpError(res: Response): Promise<Error> {
     return new ExpectedError(detail || l10n.t("GitHub couldn't apply that to the repository as it stands."));
   }
   if (res.status === 404) {
-    return new Error(detail || l10n.t("Not found on GitHub."));
+    return new GitHubNotFound(detail || l10n.t("Not found on GitHub."));
   }
   if (res.status === 422) {
     return validationError(detail, reasons);
   }
   return new Error(detail || l10n.t("GitHub request failed (HTTP {0}).", res.status));
 }
+
+/**
+ * A 404. Its message is GitHub's own ("Not Found") or ours in the user's
+ * language, so a caller that treats a missing thing as an answer asks for the
+ * class, never the words.
+ */
+export class GitHubNotFound extends Error {}
 
 /**
  * One entry of a 422 body's `errors[]`. GitHub sends either a bare sentence or

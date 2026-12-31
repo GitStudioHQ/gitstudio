@@ -211,12 +211,13 @@ test("a task the bridge does not know is refused by name", async () => {
   assert.deepEqual(r, { requestId: "r", ok: false, message: "Unknown task: noSuchTask" });
 });
 
-test("an empty answer is reported, not shown as a blank result", async () => {
+test("an empty answer is said, not shown as a blank result, and is no crash (report #118)", async () => {
   const { bridge } = await setup();
   model.streams.push(sse(["  ", " \n"]));
   assert.deepEqual(await bridge.runTask("r", "assist", { description: "q" }), {
     requestId: "r",
     ok: false,
+    expected: true,
     message: "The model returned nothing.",
   });
 });
@@ -227,6 +228,12 @@ test("a failing model request reaches the user as the provider's message", async
   const r = await bridge.runTask("r", "assist", { description: "q" });
   assert.equal(r.ok, false);
   assert.match(r.message ?? "", /localhost:11434 request failed \(HTTP 500\)/);
+  assert.equal(r.expected, true, "the provider's trouble is not a crash of ours");
+
+  model.replies.push(new Response("boom", { status: 400 }));
+  const ours = await bridge.runTask("r2", "assist", { description: "q" });
+  assert.equal(ours.ok, false);
+  assert.equal(ours.expected, undefined, "a request it could not read still reports");
 });
 
 test("with no usable model the task says where to add one", async () => {

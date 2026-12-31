@@ -2072,8 +2072,8 @@ export class CommitDetails extends LitElement {
   /**
    * What the menu offers for its row: only what this host can do (fileActions),
    * and only what makes sense for the row. A deleted file has no working-tree
-   * copy to open or reveal; a folder has no changes or history of its own to
-   * open, and opens and closes its whole subtree instead.
+   * copy to open or reveal; a folder has no changes of its own to open, and
+   * opens and closes its whole subtree instead.
    */
   private fileMenuItems(m: FileMenuState): FileMenuItem[] {
     const can = (a: FileActionId): boolean => this.fileActions.includes(a);
@@ -2097,7 +2097,7 @@ export class CommitDetails extends LitElement {
         can("copyPath") && { id: "copyPath", label: l10n.t("Copy Path"), icon: "copy" },
         can("copyRelativePath") && { id: "copyRelativePath", label: l10n.t("Copy Relative Path"), icon: "copy" },
       ],
-      [!dir && can("history") && { id: "history", label: l10n.t("Show File History"), icon: "history" }],
+      [can("history") && { id: "history", label: dir ? l10n.t("Show Folder History") : l10n.t("Show File History"), icon: "history" }],
     ];
     const out: FileMenuItem[] = [];
     for (const g of groups) {

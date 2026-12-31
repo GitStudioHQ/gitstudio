@@ -123,6 +123,8 @@ export interface GraphPage {
   refFilter: GraphRefFilter;
   /** The preset the stored filter is ("current", …), when it is one. */
   refPreset?: RefPreset;
+  /** The file or folder these rows are the history of (#172). */
+  pathFilter?: string;
   /**
    * Every ref the Branches picker can offer, filtered-out ones included —
    * present only when it differs from the list the request said it holds
@@ -153,6 +155,12 @@ export interface GraphLoadRequest {
    * different filter, always a fresh page 0 whatever `skip` says.
    */
   refs?: GraphRefFilter;
+  /**
+   * Only the commits that changed this file or folder (#172), relative to the
+   * repository root. The graph asking keeps it and sends it with every page;
+   * absent is the whole history. Never remembered.
+   */
+  path?: string;
 }
 
 /** One changed file in a commit or in the working tree. */

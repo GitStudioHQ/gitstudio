@@ -198,3 +198,27 @@ test("an empty paths array means the whole tree, not nothing", async () => {
   assert.equal(read("one.txt"), "a\n");
   assert.equal(read("two.txt"), "b\n");
 });
+
+test("a file changed in its line endings alone leaves no empty stash behind (report #117)", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "gs-stash-eol-"));
+  const git = (...a: string[]) => execFileSync("git", a, { cwd: dir, encoding: "utf8" });
+  const ctx = new GitContext({ root: dir });
+  try {
+    git("init", "-q");
+    git("config", "user.email", "t@t.t");
+    git("config", "user.name", "T");
+    git("config", "core.autocrlf", "true");
+    writeFileSync(join(dir, "f.txt"), "one\r\ntwo\r\n");
+    git("add", "f.txt");
+    git("commit", "-qm", "base");
+    writeFileSync(join(dir, "f.txt"), "one\ntwo\n");
+    const r = await ctx.stashes.save({ paths: ["f.txt"] });
+    assert.equal(r.ok, true, r.stderr);
+    assert.equal(r.created, false);
+    assert.equal(r.blocker, "cleanTree");
+    assert.equal(git("stash", "list"), "", "no stash of nothing");
+  } finally {
+    ctx.dispose();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

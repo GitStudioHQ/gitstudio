@@ -6,6 +6,17 @@ All notable changes to **GitStudio** are documented here. This project adheres t
 
 ## [Unreleased]
 
+### Added
+- **Show Folder History** in a changed folder's menu narrows the Commit
+  Graph to the commits that changed that folder, joined up as one history. The
+  path sits in the graph's header; press it to show all commits again.
+  ([#172](https://github.com/GitStudioHQ/gitstudio/issues/172))
+- **Pick an upstream from a searchable list,** grouped by remote, when setting
+  the branch a local one tracks. **Remove tracking** clears it and keeps both
+  branches and their commits. Thanks to
+  [@billdwhite](https://github.com/billdwhite)
+  ([#186](https://github.com/GitStudioHQ/gitstudio/pull/186)).
+
 ### Changed
 - **The Commit Graph labels every commit it shows, whatever "Show branches" is
   set to** (#187). Under Current branch, Current + upstream, Local only or
@@ -17,14 +28,13 @@ All notable changes to **GitStudio** are documented here. This project adheres t
   status bar and the hover.
 
 ### Fixed
+- Pulling a branch whose remote branch was deleted says so and what to do,
+  instead of git's "couldn't find remote ref".
+- Stash & Retry, and stashing chosen files, no longer fail with "No valid
+  patches in input" when a file differs only in its line endings.
 - Stashing only the staged changes, when they sit right next to unstaged ones in
   the same file, no longer reports a git error while leaving a stash behind.
   Git can't separate those lines, so GitStudio says so and changes nothing.
-
-## [1.28.0] - 2026-12-16
-
-### Added
-- Search remote branches grouped by remote when setting an upstream. **Remove tracking** clears the local branch’s upstream and keeps both branches and their commits.
 
 ## [1.28.0] - 2026-12-16
 

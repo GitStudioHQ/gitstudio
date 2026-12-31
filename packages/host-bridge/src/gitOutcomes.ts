@@ -53,7 +53,7 @@ const OUTCOMES: ReadonlyArray<{ name: string; re: RegExp }> = [
   },
   {
     name: "no credentials, or not these ones",
-    re: /could not read (?:Username|Password) for|\bAuthentication failed for\b|Permission denied \(publickey|Host key verification failed|The requested URL returned error: (?:401|403)\b|Invalid username or (?:password|token)|Support for password authentication was removed|HTTP Basic: Access denied|has enabled or enforced SAML SSO|鉴权失败|身份验证失败|认证失败/i,
+    re: /could not read (?:Username|Password) for|\bAuthentication failed for\b|Permission denied \(publickey|Host key verification failed|The requested URL returned error: (?:401|403)\b|Invalid username or (?:password|token)|Support for password authentication was removed|HTTP Basic: Access denied|has enabled or enforced SAML SSO|credential helper '[^'\n]{0,512}' told us to quit|鉴权失败|身份验证失败|认证失败/i,
   },
   {
     // GitHub's answer for a repository you cannot see (both its SSH and its
@@ -89,6 +89,14 @@ const OUTCOMES: ReadonlyArray<{ name: string; re: RegExp }> = [
     re: /Please tell me who you are|Author identity unknown|Committer identity unknown|unable to auto-detect email address|作者身份未知|提交者身份未知/i,
   },
   {
+    // Commits are signed, and the key could not be used: a wrong passphrase,
+    // an agent that is not running, a key gpg does not have. ssh-keygen's and
+    // gpg's words differ; git's own after either is "failed to write commit
+    // object", which alone can also be a full disk, so it is not enough.
+    name: "the commit could not be signed",
+    re: /incorrect passphrase supplied to decrypt private key|\bgpg failed to sign the data\b|\bLoad key "[^"\n]{0,512}": |\bCouldn't (?:load public key|get agent socket|find key in agent)\b/,
+  },
+  {
     // A local hook that said no to a merge, or to a rebase: the user's hook.
     name: "a local hook refused it",
     re: /\bNot committing merge; use 'git commit' to complete the merge\b|\bThe pre-rebase hook refused to rebase\b/,
@@ -105,9 +113,11 @@ const OUTCOMES: ReadonlyArray<{ name: string; re: RegExp }> = [
     re: /configured for Git LFS but '[^'\n]{0,512}' was not found on your path|git-lfs[^\n]{0,256}: command not found/i,
   },
   {
-    // Another git — very often the editor's own — holds the index.
+    // Another git — very often the editor's own — holds the index. On Windows
+    // another program holding the file open (a virus scanner, a sync client)
+    // reads "could not write index"; so does a full disk (report #123).
     name: "another git process holds the lock",
-    re: /Unable to create '[^'\n]{0,512}\.lock': File exists/i,
+    re: /Unable to create '[^'\n]{0,512}\.lock': File exists|^error: could not write index$/im,
   },
 
   // ── The repository is in a state git will not act in ───────────────────
@@ -121,7 +131,7 @@ const OUTCOMES: ReadonlyArray<{ name: string; re: RegExp }> = [
     // would be overwritten by cherry-pick. hint: commit your changes or stash
     // them to proceed."
     name: "uncommitted changes are in the way",
-    re: /Your local changes to the following files would be overwritten|\byour local changes would be overwritten by (?:cherry-pick|revert|rebase)\b|\bcommit your changes or stash them to proceed\b|Please commit your changes or stash them|cannot (?:rebase|pull with rebase): You have unstaged changes|untracked working tree files would be (?:overwritten|removed)|您对下列文件的本地修改将被(?:合并|检出)操作覆盖/,
+    re: /Your local changes to the following files would be overwritten|\byour local changes would be overwritten by (?:cherry-pick|revert|rebase)\b|\bcommit your changes or stash them to proceed\b|Please commit your changes or stash them|cannot (?:rebase|pull with rebase): You have unstaged changes|untracked working tree files would be (?:overwritten|removed)|\bEntry '[^'\n]{0,1024}' (?:not uptodate\. Cannot merge|would be overwritten by merge\. Cannot merge)|您对下列文件的本地修改将被(?:合并|检出)操作覆盖/,
   },
   {
     name: "that name is taken",
@@ -141,6 +151,25 @@ const OUTCOMES: ReadonlyArray<{ name: string; re: RegExp }> = [
   {
     name: "the branch has no upstream to pull from",
     re: /There is no tracking information for the current branch|当前分支没有跟踪信息/,
+  },
+  {
+    // Fetching the branch this one tracks, deleted on the remote since. The
+    // name comes from the branch's own config, never from us.
+    name: "the branch it pulls from is gone",
+    re: /\bcouldn't find remote ref\b/,
+  },
+  {
+    // Two remote branches whose names differ only in case, on a disk that
+    // cannot hold both.
+    name: "branch names that differ only in case",
+    re: /\bYou're on a case-insensitive filesystem, and the remote you are\b/,
+  },
+  {
+    // Objects the history needs are missing or damaged: a clone cut short, a
+    // disk error, a borrowed object store that moved. Only the walk's own
+    // words: "bad object <name>" is a revision somebody passed.
+    name: "the repository is damaged",
+    re: /\bFailed to traverse parents of commit\b|\bdoes not point to a valid object!|没有指向一个有效的对象|\bloose object [0-9a-f]{40,64} \(stored in [^\n]{0,1024}\) is corrupt\b|\bobject file [^\n]{0,1024} is empty\b/,
   },
   {
     // The branch's config names several branches to pull (branch.<name>.merge

@@ -155,7 +155,7 @@ test("a folder's menu: Expand and Collapse All Folders for its subtree, its path
     const open = (name) => rowNamed(name)?.getAttribute("aria-expanded");
     expect(open("src") === "true" && open("app") === "true" && open("deep") === "true", "every folder starts open");
     await rightClick(rowNamed("app"));
-    const all = ["Expand All Folders", "Collapse All Folders", "Reveal in Explorer View", OS, "Copy Path", "Copy Relative Path"];
+    const all = ["Expand All Folders", "Collapse All Folders", "Reveal in Explorer View", OS, "Copy Path", "Copy Relative Path", "Show Folder History"];
     expect(JSON.stringify(menuLabels()) === JSON.stringify(all), "a folder's items: " + JSON.stringify(menuLabels()));
 
     await pick("Collapse All Folders");

@@ -11,7 +11,26 @@ but they share the same engine, so most Git behaviour lands in both at once.
 
 ## [Unreleased]
 
+### Added
+- **Show Folder History and Show File History** in the menu of a changed folder
+  or file narrow the Commit Graph to the commits that changed it, joined up as
+  one history. The path sits in the graph's header; press it to show all
+  commits again.
+  ([#172](https://github.com/GitStudioHQ/gitstudio/issues/172))
+- **Force push with lease** for a branch that has diverged from its remote: it
+  replaces the remote branch only if nobody has pushed to it since you last
+  fetched. Thanks to [@billdwhite](https://github.com/billdwhite)
+  ([#183](https://github.com/GitStudioHQ/gitstudio/pull/183)).
+- **Pick an upstream from a searchable list,** grouped by remote, when setting
+  the branch a local one tracks. **Remove tracking** clears it and keeps both
+  branches and their commits. Thanks to
+  [@billdwhite](https://github.com/billdwhite)
+  ([#186](https://github.com/GitStudioHQ/gitstudio/pull/186)).
+
 ### Changed
+- The list of files in a commit's details can be resized, so long names can be
+  read. Thanks to [@billdwhite](https://github.com/billdwhite)
+  ([#185](https://github.com/GitStudioHQ/gitstudio/pull/185)).
 - **The Commit Graph labels every commit it shows, whatever "Show branches" is
   set to** (#187). Under Current branch, Current + upstream, Local only or
   branches ticked by hand, a shown commit now has the same branch labels as
@@ -19,14 +38,18 @@ but they share the same engine, so most Git behaviour lands in both at once.
   leaving your branch's history. The commits shown are the same as before.
 
 ### Fixed
+- Stash in the Changes view stashes the files you have ticked, and everything
+  only when none is. Thanks to [@billdwhite](https://github.com/billdwhite)
+  ([#184](https://github.com/GitStudioHQ/gitstudio/pull/184)).
+- Pulling a branch whose remote branch was deleted says so and what to do,
+  instead of git's "couldn't find remote ref".
+- Stash & Retry, and stashing chosen files, no longer fail with "No valid
+  patches in input" when a file differs only in its line endings.
+- Adding a new Actions variable creates it. It failed with "Not Found".
+- A branch or tag name git doesn't take is said so before anything runs.
 - Stashing only the staged changes, when they sit right next to unstaged ones in
   the same file, no longer reports a git error while leaving a stash behind.
   Git can't separate those lines, so GitStudio says so and changes nothing.
-
-## [2.13.0] - 2026-12-16
-
-### Added
-- Search remote branches grouped by remote when setting an upstream. **Remove tracking** clears the local branch’s upstream and keeps both branches and their commits.
 
 ## [2.13.0] - 2026-12-16
 

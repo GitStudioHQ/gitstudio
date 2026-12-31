@@ -1315,6 +1315,22 @@ export class SyncOps {
       ["fetch", remote, `${remoteRef}:refs/heads/${branch}`],
       opts,
     );
+    // Deleted on the remote since: the user's situation, said as that
+    // (report #120). Asked of the remote, never read from git's words.
+    if (r.code !== 0) {
+      const there = await this.proc.run(["ls-remote", "--exit-code", remote, remoteRef], opts);
+      if (there.code === 2) {
+        return {
+          ok: false,
+          expected: true,
+          stderr: l10n.t(
+            "'{0}' tracks {1}, which no longer exists on the remote. Choose the branch it tracks now, then pull.",
+            branch,
+            `${remote}/${remoteRef.replace(/^refs\/heads\//, "")}`,
+          ),
+        };
+      }
+    }
     return { ok: r.code === 0, stderr: r.stderr };
   }
 }

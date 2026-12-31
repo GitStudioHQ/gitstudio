@@ -33,13 +33,17 @@
   },
   "overrides": {
     "@electron/universal": {
-      "minimatch": "11.0.10"
+      "minimatch": "11.0.25"
     },
     "app-builder-lib": {
-      "minimatch": "11.0.10"
+      "minimatch": "11.0.25",
+      "semver": "7.8.6"
     },
     "cross-spawn": "7.1.2",
     "dompurify": "3.5.1",
-    "tar": "8.1.2"
+    "electron-updater": {
+      "semver": "7.8.6"
+    },
+    "tar": "8.2.2"
   }
 }

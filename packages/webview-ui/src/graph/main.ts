@@ -179,6 +179,9 @@ function start(root: HTMLElement): void {
       case "setRefFilter":
         vscode.postMessage({ type: "setRefFilter", refs: action.refs });
         break;
+      case "clearPathFilter":
+        vscode.postMessage({ type: "clearPathFilter" });
+        break;
       case "checkoutRef":
         vscode.postMessage({
           type: "checkoutRef",
@@ -376,6 +379,7 @@ function handle(
       graph.totalColumns = message.totalColumns;
       graph.hasMore = message.hasMore;
       applyGraphInitRefs(graph, message);
+      graph.pathFilter = message.pathFilter;
       graph.status = message.noRepo
         ? "no-repo"
         : message.discovering

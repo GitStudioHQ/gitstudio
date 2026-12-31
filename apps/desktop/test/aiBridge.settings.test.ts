@@ -447,7 +447,7 @@ test("Test reports an empty reply, and a model that stopped cleanly with no text
   const { bridge } = await makeBridge();
   const id = (await bridge.addConnection("ollama")).connections[0].id;
   model.replies.push({ content: "", finish: "content_filter" });
-  assert.deepEqual(await bridge.test(id), { ok: false, message: "The model returned an empty response." });
+  assert.deepEqual(await bridge.test(id), { ok: false, expected: true, message: "The model returned an empty response." });
   model.replies.push({ content: "", finish: "stop" });
   assert.equal((await bridge.test(id)).ok, true);
 });

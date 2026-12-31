@@ -922,6 +922,17 @@ export async function stashAndRetry(
   if ("failed" in saved) {
     return { result: first.result, inTheWay: v, stashFailed: saved.failed };
   }
+  if ("clean" in saved) {
+    const again = await runApplying(proc, op, opts);
+    return {
+      result: again.result,
+      ...(again.inTheWay ? { inTheWay: again.inTheWay, stashFailed: l10n.t("Nothing could be stashed.") } : {}),
+      ...(again.blocked ? { blocked: again.blocked } : {}),
+      ...(again.stashGone ? { stashGone: true as const, stashFailed: l10n.t("That stash no longer exists.") } : {}),
+      ...(again.indexBusy ? { indexBusy: true as const } : {}),
+      ...(again.indexRefused ? { indexRefused: true as const } : {}),
+    };
+  }
   const { stashed } = saved;
 
   let args = applyArgs(op);
@@ -1018,6 +1029,10 @@ export async function stashAndRetryPull(
   if ("failed" in saved) {
     return { result: pullRun(first), pulled: first, inTheWay: v, stashFailed: saved.failed };
   }
+  if ("clean" in saved) {
+    const again = await pull();
+    return { result: pullRun(again), pulled: again };
+  }
   const { stashed } = saved;
   const pulled = await pull();
   const result = pullRun(pulled);
@@ -1090,7 +1105,7 @@ async function stashTheWay(
   v: ChangesInTheWay,
   message: string,
   signal?: AbortSignal,
-): Promise<Stashed | { failed: string }> {
+): Promise<Stashed | { failed: string } | { clean: true }> {
   const index = await stagedChanges(proc, signal);
   const paths = [...new Set([...v.paths, ...index.keys()])].sort();
   const deleted = paths.filter((p) => index.get(p) === "D");
@@ -1104,6 +1119,9 @@ async function stashTheWay(
     includeUntracked: v.untracked.length > 0,
     signal,
   });
+  // Changed in line endings alone: there is nothing to put away, and git has
+  // just refreshed the index, so they are no longer in the way either.
+  if (saved.ok && saved.blocker === "cleanTree" && deleted.length === 0) return { clean: true };
   if (!saved.ok || !saved.created) {
     await restageDeletions(proc, deleted, signal);
     return { failed: saved.stderr.trim() || l10n.t("Nothing could be stashed.") };

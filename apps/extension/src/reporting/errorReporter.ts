@@ -197,13 +197,17 @@ export class ErrorReporter implements vscode.Disposable {
       // The same rule the call sites apply, here too, so no caller can file
       // the user's situation as a defect.
       if (userStateOutcome(stderr || "")) return;
+      // Nothing in it but a hook's own output or git's advice: a report that
+      // says only "it failed" is nothing anyone can fix (reports #110, #128).
+      const said = gitVerdict(stderr || "");
+      if (!said) return;
       this.send("git-error", {
         op: safeShort(label, 80),
         // git's verdict lines only — fatal:, error:, a rejected ref and its
         // reason, ssh's refusal — scrubbed as git output, which takes out the
         // file and branch names PRIVACY.md promises never leave the machine.
         // Not its progress, hints, banners or file lists (gitVerdict).
-        stderr: gitVerdict(stderr || ""),
+        stderr: said,
       });
     } catch {
       // Crash reporting must never itself crash the host.

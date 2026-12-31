@@ -13,6 +13,8 @@
 
 import { test, afterEach } from "node:test";
 import assert from "node:assert/strict";
+import { mkdirSync } from "node:fs";
+import { join } from "node:path";
 import * as kit from "./graphPanel.kit";
 
 /* eslint-disable @typescript-eslint/no-require-imports, @typescript-eslint/no-explicit-any */
@@ -154,3 +156,34 @@ for (const [scope, refs] of SCOPES) {
     if (walksMain) assert.deepEqual(chipsAt(init, one), ["refs/tags/v1"]);
   });
 }
+
+// ── #172: one folder's history ───────────────────────────────────────────────
+
+test("Show Folder History narrows the graph to that folder, and its chip brings everything back", async () => {
+  const repo = mkRepo();
+  mkdirSync(join(repo.dir, "src"));
+  const c0 = repo.commit("src 0", "src/a.txt", "0\n");
+  repo.commit("other", "other.txt", "x\n");
+  const c2 = repo.commit("src 1", "src/a.txt", "1\n");
+  const tip = repo.commit("other again", "other.txt", "y\n");
+  repo.write("other.txt", "uncommitted\n");
+  const g = open(repo);
+  await g.nth("graphInit", 1);
+  await g.nth("rebaseChain", 1);
+
+  g.w.send({ type: "fileAction", action: "history", path: "src", dir: true });
+  const narrowed = await g.nth("graphInit", 2);
+  const commits = (m: Record<string, any>) => m.rows.map((r: { sha: string }) => r.sha).filter((s: string) => /^[0-9a-f]{40}$/.test(s));
+  assert.deepEqual(commits(narrowed), [c2, c0]);
+  assert.equal(narrowed.pathFilter, "src");
+  assert.equal(narrowed.rows.length, 2, "no Uncommitted changes row in a folder's history");
+
+  g.w.send({ type: "clearPathFilter" });
+  const back = await g.nth("graphInit", 3);
+  assert.equal(commits(back).length, 4);
+  assert.equal(commits(back)[0], tip);
+  assert.equal(back.pathFilter, undefined);
+  // The order can be changed by dragging in the whole history only.
+  await g.nth("rebaseChain", 2);
+  assert.equal(g.w.posted.filter((m) => m.type === "rebaseChain").length, 2, "none was offered for the folder");
+});

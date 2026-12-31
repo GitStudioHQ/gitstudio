@@ -36,7 +36,7 @@ export type CommitDetailsActionId =
  *  - `openFile`: the working-tree file itself (never a folder).
  *  - `reveal`: in the editor's own file explorer (VS Code's Explorer view).
  *  - `revealInOS`: in Finder / File Explorer / the file manager.
- *  - `history`: the file's history (never a folder).
+ *  - `history`: the file's history, or the commits that touched a folder.
  *
  * A host lists the ones it can do (the pane's `fileActions`); the menu offers
  * only those. Open Changes and a folder's Expand / Collapse All are the pane's

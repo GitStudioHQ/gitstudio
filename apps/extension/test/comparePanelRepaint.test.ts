@@ -149,3 +149,15 @@ test("recovering from an error repaints even with identical data", async () => {
   await update(s);
   assert.equal(s.renders, 2, "the good screen comes back after the error");
 });
+
+test("a panel closed while its ref picker was open is left alone (report #127)", async () => {
+  const s = wire(stub());
+  s.disposed = true;
+  Object.defineProperty(s.panel, "title", {
+    set() {
+      throw new Error("Webview is disposed");
+    },
+  });
+  await makeUpdate(() => ({ files: [], commits: [] }))(s);
+  assert.equal(s.htmlWrites, 0);
+});

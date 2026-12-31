@@ -96,6 +96,9 @@ export class GraphMount {
         case "setRefFilter":
           void this.setRefFilter(action.refs);
           break;
+        case "clearPathFilter":
+          void this.setPathFilter(undefined);
+          break;
         case "requestStats":
           void host
             .invoke("commit:rowStats", action.shas)
@@ -126,10 +129,11 @@ export class GraphMount {
           this.element.totalColumns = message.totalColumns;
           this.element.hasMore = message.hasMore;
           applyGraphInitRefs(this.element, message);
+          this.element.pathFilter = message.pathFilter;
           // No commit and no branch, tag or remote at all: a repository just
           // initialised, whatever scope is remembered for it.
           const historyless = !message.head && (this.element.refList?.length ?? 0) === 0;
-          if (message.rows.length === 0 && !message.hasMore && (message.refFilter === null || historyless)) {
+          if (message.rows.length === 0 && !message.hasMore && !message.pathFilter && (message.refFilter === null || historyless)) {
             // A genuinely empty history gets the crafted tile, not the shared
             // element's bare "No commits yet" — consistent with every other view.
             this.renderEmpty();
@@ -316,6 +320,21 @@ export class GraphMount {
     this.element.status = "loading";
     try {
       await this.adapter.setRefFilter(refs);
+    } catch (err) {
+      this.renderError(err);
+    }
+  }
+
+  /** The file or folder the rows are the history of (#172), or undefined. */
+  get pathFilter(): string | undefined {
+    return this.element.pathFilter;
+  }
+
+  /** Show only the commits that changed `path`, or every one again. */
+  async setPathFilter(path: string | undefined): Promise<void> {
+    this.element.status = "loading";
+    try {
+      await this.adapter.setPathFilter(path);
     } catch (err) {
       this.renderError(err);
     }
