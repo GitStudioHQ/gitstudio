@@ -100,13 +100,16 @@ jobs:
               || gh release upload "${GITHUB_REF_NAME}" gitstudio.vsix --clobber
           fi
 
+      # `--skip-duplicate` on both stores: when one refuses a version the other
+      # already took, a re-run passes over the store that has it and reaches the
+      # one that does not (1.29.0: Open VSX wanted its agreement signed again).
       - name: Publish to VS Code Marketplace
         run: |
           if [ -z "$VSCE_PAT" ]; then
             echo "::error::VSCE_PAT secret is missing — Marketplace publish did NOT run. Add the secret, then re-run this workflow (workflow_dispatch)."
             exit 1
           fi
-          npx @vscode/vsce publish --packagePath gitstudio.vsix
+          npx @vscode/vsce publish --packagePath gitstudio.vsix --skip-duplicate
 
       - name: Publish to Open VSX
         run: |
@@ -114,4 +117,4 @@ jobs:
             echo "::error::OVSX_PAT secret is missing — Open VSX publish did NOT run. Add the secret, then re-run this workflow (workflow_dispatch)."
             exit 1
           fi
-          npx ovsx publish gitstudio.vsix
+          npx ovsx publish gitstudio.vsix --skip-duplicate
