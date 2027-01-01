@@ -1,7 +1,7 @@
-# GitStudio 2.13.0
+# GitStudio 2.14.0
 
-Thanks to @billdwhite for six of the changes in this release (#170, #171,
-#174, #175, #176, #177).
+Thanks to @billdwhite for ten of the changes in this release (#170, #171,
+#174, #175, #176, #177, #183, #184, #185, #186).
 
 ### Added
 - **Merge a branch into any branch, not only the one you are on.** "Merge
@@ -29,8 +29,30 @@ Thanks to @billdwhite for six of the changes in this release (#170, #171,
   - ⌘-click (Ctrl-click on Windows and Linux) checks a branch out.
 
   (#174)
+- **Show Folder History and Show File History** in the changed-file menu narrow the
+  Commit Graph to the commits that changed the folder or file. Press the path
+  in the graph's header to show all commits again. (#172)
+- **Force push with lease** for a branch that has diverged from its remote. It
+  replaces the remote branch only if nobody has pushed since you last fetched.
+  (#183)
+- **Pick an upstream from a searchable list,** grouped by remote. **Remove
+  tracking** clears it and keeps both branches. (#186)
+
+### Changed
+- The Commit Graph labels every commit it shows, whatever "Show branches" is
+  set to. (#187)
+- The list of files in a commit's details can be resized. (#185)
 
 ### Fixed
+- Stash in the Changes view stashes the files you have ticked, and everything
+  only when none is. (#184)
+- Adding a new Actions variable works. It failed with "Not Found".
+- Closing the window during a clone on Windows always ends the clone.
+- Stashing a file that differs only in its line endings no longer fails with
+  "No valid patches in input".
+- Stashing only the staged changes, when they sit right next to unstaged ones,
+  says git can't separate them instead of leaving a stash behind.
+- Pulling a branch whose remote branch was deleted says so.
 - With the bottom panel open, the view above it can scroll to its end again;
   it resizes with the panel. (#177)
 - A repository tab's change count clears as soon as you commit, and so do
