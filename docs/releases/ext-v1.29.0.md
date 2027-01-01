@@ -1,4 +1,4 @@
-# GitStudio 1.28.0 — merge into any branch, and a menu for changed files
+# GitStudio 1.29.0 — merge into any branch, folder history, and a menu for changed files
 
 ## Merge a branch into any branch
 
@@ -26,10 +26,22 @@ and in the working-tree lists.
 - Files: Open Changes, Open File, Reveal in Explorer View, Reveal in Finder /
   File Explorer / File Manager, Copy Path, Copy Relative Path and Show File
   History.
-- Folders: Expand All Folders and Collapse All Folders.
+- Folders: Expand All Folders, Collapse All Folders and **Show Folder History**,
+  which narrows the Commit Graph to the commits that changed that folder. Press
+  the path in the graph's header to show all commits again.
 
 Remote, WSL and container windows leave out the operating system's reveal,
 because those files aren't on your machine. (#172)
+
+## Also new
+
+- Setting the branch a local one tracks opens a searchable list, grouped by
+  remote. **Remove tracking** clears it and keeps both branches. Thanks to
+  @billdwhite (#186).
+- The Commit Graph labels every commit it shows, whatever "Show branches" is
+  set to (#187).
+- Blame says how long ago in words, in your display language: "3 minutes ago"
+  instead of "3m" (#182).
 
 ## Fixed
 
@@ -37,3 +49,8 @@ because those files aren't on your machine. (#172)
   shows that file's history, not the active editor's.
 - Next Change in a diff now reaches a deletion at the very end of a file.
   Thanks to @billdwhite (#175).
+- Stashing chosen files, and Stash & Retry, no longer fail with "No valid
+  patches in input" when a file differs only in its line endings.
+- Stashing only the staged changes, when they sit right next to unstaged ones,
+  says git can't separate them instead of leaving a stash behind.
+- Pulling a branch whose remote branch was deleted says so.

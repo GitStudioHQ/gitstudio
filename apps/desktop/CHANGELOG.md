@@ -11,6 +11,8 @@ but they share the same engine, so most Git behaviour lands in both at once.
 
 ## [Unreleased]
 
+## [2.14.0] - 2027-01-01
+
 ### Added
 - **Show Folder History and Show File History** in the menu of a changed folder
   or file narrow the Commit Graph to the commits that changed it, joined up as
@@ -26,36 +28,6 @@ but they share the same engine, so most Git behaviour lands in both at once.
   branches and their commits. Thanks to
   [@billdwhite](https://github.com/billdwhite)
   ([#186](https://github.com/GitStudioHQ/gitstudio/pull/186)).
-
-### Changed
-- The list of files in a commit's details can be resized, so long names can be
-  read. Thanks to [@billdwhite](https://github.com/billdwhite)
-  ([#185](https://github.com/GitStudioHQ/gitstudio/pull/185)).
-- **The Commit Graph labels every commit it shows, whatever "Show branches" is
-  set to** (#187). Under Current branch, Current + upstream, Local only or
-  branches ticked by hand, a shown commit now has the same branch labels as
-  under All, so you can see where main or origin/develop points without
-  leaving your branch's history. The commits shown are the same as before.
-
-### Fixed
-- Stash in the Changes view stashes the files you have ticked, and everything
-  only when none is. Thanks to [@billdwhite](https://github.com/billdwhite)
-  ([#184](https://github.com/GitStudioHQ/gitstudio/pull/184)).
-- Pulling a branch whose remote branch was deleted says so and what to do,
-  instead of git's "couldn't find remote ref".
-- Stash & Retry, and stashing chosen files, no longer fail with "No valid
-  patches in input" when a file differs only in its line endings.
-- Closing the window during a clone on Windows always ends the clone. One caught
-  just as it was starting ssh could be left waiting for good.
-- Adding a new Actions variable creates it. It failed with "Not Found".
-- A branch or tag name git doesn't take is said so before anything runs.
-- Stashing only the staged changes, when they sit right next to unstaged ones in
-  the same file, no longer reports a git error while leaving a stash behind.
-  Git can't separate those lines, so GitStudio says so and changes nothing.
-
-## [2.13.0] - 2026-12-16
-
-### Added
 - **Merge a branch into any branch, not only the one you are on.** "Merge
   feature into…" in a branch's, a remote branch's or a tag's ⋯ menu (the
   current branch's too) and on a graph chip asks which local branch to merge
@@ -97,7 +69,31 @@ but they share the same engine, so most Git behaviour lands in both at once.
   opening its page. Thanks to [@billdwhite](https://github.com/billdwhite)
   ([#174](https://github.com/GitStudioHQ/gitstudio/pull/174)).
 
+### Changed
+- The list of files in a commit's details can be resized, so long names can be
+  read. Thanks to [@billdwhite](https://github.com/billdwhite)
+  ([#185](https://github.com/GitStudioHQ/gitstudio/pull/185)).
+- **The Commit Graph labels every commit it shows, whatever "Show branches" is
+  set to** (#187). Under Current branch, Current + upstream, Local only or
+  branches ticked by hand, a shown commit now has the same branch labels as
+  under All, so you can see where main or origin/develop points without
+  leaving your branch's history. The commits shown are the same as before.
+
 ### Fixed
+- Stash in the Changes view stashes the files you have ticked, and everything
+  only when none is. Thanks to [@billdwhite](https://github.com/billdwhite)
+  ([#184](https://github.com/GitStudioHQ/gitstudio/pull/184)).
+- Pulling a branch whose remote branch was deleted says so and what to do,
+  instead of git's "couldn't find remote ref".
+- Stash & Retry, and stashing chosen files, no longer fail with "No valid
+  patches in input" when a file differs only in its line endings.
+- Closing the window during a clone on Windows always ends the clone. One caught
+  just as it was starting ssh could be left waiting for good.
+- Adding a new Actions variable creates it. It failed with "Not Found".
+- A branch or tag name git doesn't take is said so before anything runs.
+- Stashing only the staged changes, when they sit right next to unstaged ones in
+  the same file, no longer reports a git error while leaving a stash behind.
+  Git can't separate those lines, so GitStudio says so and changes nothing.
 - With the bottom panel (terminal, output) open, the view above it could not
   scroll to its end — the last branches, files or lines sat under the panel.
   Views now end above it and resize with it. Thanks to
